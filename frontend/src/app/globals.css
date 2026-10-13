@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+  --sela-plum: #4a1830;
+  --sela-burgundy: #6b243a;
+  --sela-cream: #fffaf2;
+  --sela-dusty-rose: #c9959c;
+  --sela-beige: #eee1d2;
+  --sela-rose-gold: #b87968;
+}
+
+@theme inline {
+  --color-plum: var(--sela-plum);
+  --color-burgundy: var(--sela-burgundy);
+  --color-cream: var(--sela-cream);
+  --color-dusty-rose: var(--sela-dusty-rose);
+  --color-beige: var(--sela-beige);
+  --color-rose-gold: var(--sela-rose-gold);
+}
+
+html {
+  background: var(--sela-cream);
+}
+
+body {
+  background: var(--sela-cream);
+  color: var(--sela-plum);
+}
+
+.hero-slider .swiper-pagination-bullet {
+  width: 0.55rem;
+  height: 0.55rem;
+  background: var(--sela-cream);
+  opacity: 0.55;
+}
+
+.hero-slider .swiper-pagination-bullet-active {
+  width: 1.75rem;
+  border-radius: 9999px;
+  background: var(--sela-rose-gold);
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  .hero-slider .swiper-button-next,
+  .hero-slider .swiper-button-prev {
+    display: none;
+  }
+}
+
