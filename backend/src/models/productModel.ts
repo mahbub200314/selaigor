@@ -134,12 +134,65 @@ export const getProductById = async (id: number) => {
   };
 };
 
+export const getProductBySlug = async (slug: string) => {
+  const [productRows] = await db.query(
+    `
+    SELECT
+      p.id,
+      p.title,
+      p.slug,
+      p.description,
+      p.price,
+      p.stock,
+      p.created_at,
+      p.updated_at,
+      c.name AS category
+    FROM products p
+    JOIN categories c
+      ON p.category_id = c.id
+    WHERE p.slug = ?
+    `,
+    [slug]
+  );
+
+  const products = productRows as any[];
+  if (products.length === 0) return null;
+
+  const product = products[0];
+  const [imageRows] = await db.query(
+    `
+    SELECT image_url, sort_order
+    FROM product_images
+    WHERE product_id = ?
+    ORDER BY sort_order ASC
+    `,
+    [product.id]
+  );
+  const [colorRows] = await db.query(
+    `
+    SELECT color_name, color_code
+    FROM product_colors
+    WHERE product_id = ?
+    `,
+    [product.id]
+  );
+
+  return {
+    ...product,
+    images: (imageRows as any[]).map((image) => image.image_url),
+    colors: (colorRows as any[]).map((color) => ({
+      name: color.color_name,
+      code: color.color_code,
+    })),
+  };
+};
+
 
 
 //get product by categories
 export const getProductsByCategories = async (slug: string)=>{
 
-  const [rows] = await db.query(
+  const [productRows] = await db.query(
     `SELECT p.id, p.title, p.slug, p.description, p.price, p.stock, 
             p.created_at, p.updated_at,
       c.name AS category
@@ -151,8 +204,26 @@ export const getProductsByCategories = async (slug: string)=>{
     
     `, [slug]
   )
-  
-  return rows;
+
+  const products = productRows as any[];
+  if (products.length === 0) return [];
+
+  const [imageRows] = await db.query(`
+    SELECT
+      product_id,
+      image_url,
+      sort_order
+    FROM product_images
+    WHERE product_id IN (?)
+    ORDER BY sort_order ASC
+  `, [products.map((product) => product.id)]);
+
+  return products.map((product) => ({
+    ...product,
+    images: (imageRows as any[])
+      .filter((image) => image.product_id === product.id)
+      .map((image) => image.image_url),
+  }));
 }
 
 

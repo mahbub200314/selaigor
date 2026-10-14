@@ -1,0 +1,45 @@
+import api from "@/lib/axios";
+import Heading from "@/components/heading";
+import NewArrivalsProducts from "@/components/NewArrivalsProducts";
+
+const  NewArrivals = async () => {
+    let newArrivals;
+
+  try {
+    const response = await api.get("/products/new-arrivals");
+    newArrivals = response.data.data.map((product) => ({
+      slug: product.slug,
+      title: product.title,
+      image: product.images?.[0] ?? product.image ?? null,
+      price: product.price,
+      discountPrice: product.discount_price ?? product.discountPrice ?? null,
+      isNew: true,
+    }));
+  } catch (error) {
+    console.error("Unable to fetch new arrivals:", error);
+    throw error;
+  }
+
+  return (
+    <section className="bg-cream px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
+      <Heading
+        eyebrow="JUST ARRIVED"
+        title="New"
+        highlight="Arrivals"
+        description="Explore the latest additions to our collection."
+      />
+
+      {newArrivals.length === 0 ? (
+        <p className="py-10 text-center text-sm text-plum/70">
+          No new arrivals are available right now.
+        </p>
+      ) : (
+        <div className="mx-auto max-w-[92rem]">
+          <NewArrivalsProducts products={newArrivals} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default NewArrivals

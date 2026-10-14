@@ -13,12 +13,13 @@ import {
 // Replace this array with data from your menu CRUD/API when it is ready.
 export const navigationItems = [
   { label: "Home", href: "/" },
-  { label: "Women", href: "/women" },
+  { label: "Women", href: "/shop?collection=women" },
   { label: "Kids", href: "/kids" },
   { label: "Mom & Mini", href: "/mom-and-mini" },
   { label: "Custom Collection", href: "/custom-collection" },
-  { label: "New Arrivals", href: "/new-arrivals" },
-  { label: "Best Sellers", href: "/best-sellers" },
+  { label: "New Arrivals", href: "/shop?collection=new-arrivals" },
+  { label: "Best Sellers", href: "/shop?collection=best-sellers" },
+  { label: "All Products", href: "/shop" },
   { label: "How It Works", href: "/how-it-works" },
   { label: "Size Guide", href: "/size-guide" },
   { label: "Track Order", href: "/track-order" },
@@ -39,7 +40,6 @@ export default function Navbar() {
 
   useEffect(() => {
     let previousScrollY = window.scrollY;
-    let scrollStopTimer;
 
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
@@ -50,15 +50,12 @@ export default function Navbar() {
         setShowNavigation(false);
       }
 
-      window.clearTimeout(scrollStopTimer);
-      scrollStopTimer = window.setTimeout(() => setShowNavigation(true), 180);
       previousScrollY = currentScrollY;
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      window.clearTimeout(scrollStopTimer);
     };
   }, []);
 

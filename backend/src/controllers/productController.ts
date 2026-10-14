@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { getAllProducts, getFlashSaleProducts,
-   getNewArrivalProducts, getProductById, 
+   getNewArrivalProducts, getProductById, getProductBySlug,
    getProductsByCategories }
     from "../models/productModel";
 
@@ -62,6 +62,34 @@ export const getProduct = async (
     res.status(500).json({
       success: false,
       message: "Failed to fetch product"
+    });
+  }
+};
+
+export const getProductBySlugController = async (
+  req: Request<{ slug: string }>,
+  res: Response
+) => {
+  try {
+    const product = await getProductBySlug(req.params.slug);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: product,
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch product",
     });
   }
 };
