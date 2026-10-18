@@ -32,7 +32,7 @@ export default function CategorySlider({ categories }) {
                     src={category.image}
                   />
                 ) : null}
-                <div className="absolute inset-0 bg-gradient-to-t from-plum via-plum/25 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-transparent" />
 
                 <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
                   <h3 className="font-serif text-xl font-semibold text-cream sm:text-3xl">

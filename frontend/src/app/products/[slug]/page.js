@@ -1,7 +1,10 @@
-import Image from "next/image";
+import ProductDetailsClient from "@/components/ProductDetailsClient";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import api from "@/lib/axios";
+
+// Product details come from the live catalogue API and cannot be prerendered.
+export const instant = false;
 
 export default async function ProductDetailsPage({ params }) {
   const { slug } = await params;
@@ -26,7 +29,9 @@ export default async function ProductDetailsPage({ params }) {
   const images = Array.isArray(product.images) ? product.images : [];
   const price = Number(product.price);
 
-  return (
+  return <ProductDetailsClient product={product} />;
+
+  /*
     <main className="min-h-screen bg-cream px-4 py-8 sm:px-6 lg:px-10 lg:py-14">
       <div className="mx-auto max-w-7xl">
         <nav aria-label="Breadcrumb" className="mb-6 text-sm text-plum/60">
@@ -134,4 +139,5 @@ export default async function ProductDetailsPage({ params }) {
       </div>
     </main>
   );
+  */
 }

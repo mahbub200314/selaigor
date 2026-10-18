@@ -1,6 +1,8 @@
 import api from "@/lib/axios";
 import CatalogProducts from "@/components/CatalogProducts";
 
+export const instant = false;
+
 function toProductCard(product, collection) {
   const isFlashSale = collection === "flash-sale";
 

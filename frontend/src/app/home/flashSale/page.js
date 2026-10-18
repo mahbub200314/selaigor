@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import api from "@/lib/axios";
 import ProductCollectionSection from "@/components/ProductCollectionSection";
 
-export default async function FlashSale() {
+async function FlashSaleContent() {
   let products;
 
   try {
@@ -33,5 +34,19 @@ export default async function FlashSale() {
       products={products}
       title="Flash"
     />
+  );
+}
+
+export default function FlashSale() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[50vh] items-center justify-center">
+          <p className="text-gray-600">Loading products...</p>
+        </div>
+      }
+    >
+      <FlashSaleContent />
+    </Suspense>
   );
 }

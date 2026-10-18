@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import {
   FiHeart,
@@ -9,6 +10,7 @@ import {
   FiUser,
   FiX,
 } from "react-icons/fi";
+
 
 // Replace this array with data from your menu CRUD/API when it is ready.
 export const navigationItems = [
@@ -28,7 +30,7 @@ export const navigationItems = [
 
 const utilityItems = [
   { label: "Search", icon: FiSearch },
-  { label: "Account / Login", href: "/account", icon: FiUser },
+  { label: "Account / Login", href:'/signup', icon: FiUser },
   { label: "Wishlist", href: "/wishlist", icon: FiHeart },
   { label: "Cart", href: "/cart", icon: FiShoppingBag, badge: 0 },
 ];
@@ -74,12 +76,9 @@ export default function Navbar() {
         </button>
 
         <a className="group shrink-0" href="/" aria-label="Selaigor home">
-          <span className="block font-serif text-xl font-semibold tracking-[0.12em] sm:text-3xl sm:tracking-[0.16em]">
-            SELAIGOR
-          </span>
-          <span className="block pt-0.5 text-center text-[0.55rem] font-bold tracking-[0.36em] text-rose-gold uppercase">
-            Made with love
-          </span>
+          <Image src='/selaigor.png'  width={100} height={100} alt="SELAIGOR"
+            className="h-[60px] "
+          />
         </a>
 
         <nav aria-label="Account links" className="flex shrink-0 items-center gap-0.5 sm:gap-2">

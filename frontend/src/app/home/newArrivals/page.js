@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import api from "@/lib/axios";
 import Heading from "@/components/heading";
 import NewArrivalsProducts from "@/components/NewArrivalsProducts";
 
-const  NewArrivals = async () => {
+async function NewArrivalsContent() {
     let newArrivals;
 
   try {
@@ -42,4 +43,16 @@ const  NewArrivals = async () => {
   );
 }
 
-export default NewArrivals
+export default function NewArrivals() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[50vh] items-center justify-center">
+          <p className="text-gray-600">Loading products...</p>
+        </div>
+      }
+    >
+      <NewArrivalsContent />
+    </Suspense>
+  );
+}

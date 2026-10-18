@@ -1,3 +1,4 @@
+
 import mysql from "mysql2/promise";
 import dotenv from "dotenv";
 
@@ -8,7 +9,20 @@ const db = mysql.createPool({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
+  waitForConnections: true,
   connectionLimit: 10,
+  queueLimit: 0,
 });
+
+export async function testDbConnection(): Promise<void> {
+  const connection = await db.getConnection();
+
+  try {
+    await connection.ping();
+    console.log("MySQL database connected successfully!");
+  } finally {
+    connection.release();
+  }
+}
 
 export default db;

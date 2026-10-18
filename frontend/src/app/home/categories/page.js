@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import api from "@/lib/axios";
 import Heading from "@/components/heading";
 import CategorySlider from "@/components/CategorySlider";
@@ -10,7 +11,7 @@ function toImageUrl(imagePath) {
   return `${backendUrl.replace(/\/$/, "")}/${imagePath.replace(/^\//, "")}`;
 }
 
-export default async function CategoriesPage() {
+async function CategoriesContent() {
   let categories;
 
   try {
@@ -44,5 +45,19 @@ export default async function CategoriesPage() {
         <CategorySlider categories={categoryItems} />
       </main>
     </div>
+  );
+}
+
+export default function CategoriesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[50vh] items-center justify-center">
+          <p className="text-gray-600">Loading categories...</p>
+        </div>
+      }
+    >
+      <CategoriesContent />
+    </Suspense>
   );
 }

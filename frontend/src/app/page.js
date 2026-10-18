@@ -4,15 +4,19 @@ import CategoriesPage from "./home/categories/page";
 import NewArrivals from "./home/newArrivals/page";
 import FlashSale from "./home/flashSale/page";
 import AllProducts from "./home/allProducts/page";
+import WomenCollection from "./home/collectionBanner/womenCollection/page";
+import KidsCollection from "./home/collectionBanner/kidsCollection/page";
 
 export default function Home() {
   return (
-    <div>
+    <div >
       <Suspense fallback={<div className="min-h-[420px] bg-slate-950 lg:min-h-[560px]" />}>
         <Hero />
         <CategoriesPage/>
         <NewArrivals/>
+        <WomenCollection/>
         <FlashSale/>
+        <KidsCollection/>
         <AllProducts/>
       </Suspense>
     </div>

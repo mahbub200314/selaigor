@@ -7,6 +7,7 @@ export const getAllProducts = async () => {
   const [productRows] = await db.query(`
     SELECT
       p.id,
+      p.category_id,
       p.title,
       p.slug,
       p.description,
@@ -71,11 +72,19 @@ export const getProductById = async (id: number) => {
     `
     SELECT
       p.id,
+      p.category_id,
       p.title,
       p.slug,
       p.description,
+      p.video_url,
+      p.fabric_information,
+      p.care_instructions,
+      p.delivery_information,
       p.price,
       p.stock,
+      p.supports_custom_measurement,
+      p.supports_kids_matching,
+      p.measurement_profile_id,
       p.created_at,
       p.updated_at,
       c.name AS category
@@ -107,31 +116,7 @@ export const getProductById = async (id: number) => {
     [id]
   );
 
-  const [colorRows] = await db.query(
-    `
-    SELECT
-      color_name,
-      color_code
-    FROM product_colors
-    WHERE product_id = ?
-    `,
-    [id]
-  );
-
-  return {
-    ...product,
-
-    images: (imageRows as any[]).map(
-      (image) => image.image_url
-    ),
-
-    colors: (colorRows as any[]).map(
-      (color) => ({
-        name: color.color_name,
-        code: color.color_code
-      })
-    )
-  };
+  return getProductDetailRelations(product, imageRows as any[]);
 };
 
 export const getProductBySlug = async (slug: string) => {
@@ -139,11 +124,19 @@ export const getProductBySlug = async (slug: string) => {
     `
     SELECT
       p.id,
+      p.category_id,
       p.title,
       p.slug,
       p.description,
+      p.video_url,
+      p.fabric_information,
+      p.care_instructions,
+      p.delivery_information,
       p.price,
       p.stock,
+      p.supports_custom_measurement,
+      p.supports_kids_matching,
+      p.measurement_profile_id,
       p.created_at,
       p.updated_at,
       c.name AS category
@@ -168,24 +161,80 @@ export const getProductBySlug = async (slug: string) => {
     `,
     [product.id]
   );
-  const [colorRows] = await db.query(
-    `
-    SELECT color_name, color_code
-    FROM product_colors
-    WHERE product_id = ?
-    `,
-    [product.id]
-  );
+  return getProductDetailRelations(product, imageRows as any[]);
+};
 
+const parseJson = (value: unknown) => {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
+async function getProductDetailRelations(product: any, imageRows: any[]) {
+  const productId = product.id as number;
+  const [colorRows, fabricRows, sizeRows, saleRows] = await Promise.all([
+    db.query("SELECT color_name, color_code FROM product_colors WHERE product_id = ?", [productId]),
+    db.query("SELECT fabric_name FROM product_fabrics WHERE product_id = ? ORDER BY sort_order, id", [productId]),
+    db.query("SELECT size_label, size_group FROM product_sizes WHERE product_id = ? ORDER BY sort_order, id", [productId]),
+    db.query(`SELECT sale_price FROM flash_sales WHERE product_id = ? AND start_time <= NOW() AND end_time >= NOW() ORDER BY end_time ASC LIMIT 1`, [productId]),
+  ]);
+
+  const profileId = product.measurement_profile_id as number | null;
+  let measurementProfile = null;
+  if (profileId) {
+    const [profileRows] = await db.query(
+      "SELECT id, name, audience, description, how_to_measure_video_url FROM measurement_profiles WHERE id = ? AND is_active = 1",
+      [profileId],
+    );
+    const profile = (profileRows as any[])[0];
+    if (profile) {
+      const [fieldRows] = await db.query(
+        "SELECT field_key, label, example_value, is_required FROM measurement_profile_fields WHERE profile_id = ? ORDER BY sort_order, id",
+        [profileId],
+      );
+      measurementProfile = { ...profile, fields: fieldRows };
+    }
+  }
+
+  const audience = measurementProfile?.audience ?? (product.category?.toLowerCase().includes("baby") ? "kids" : "women");
+  const [chartRows] = await db.query(
+    `SELECT id, name, audience, description
+     FROM size_charts
+     WHERE is_active = 1
+       AND (product_id = ? OR category_id = ? OR (product_id IS NULL AND category_id IS NULL AND audience = ?))
+     ORDER BY (product_id = ?) DESC, (category_id = ?) DESC, id DESC
+     LIMIT 1`,
+    [productId, product.category_id, audience, productId, product.category_id],
+  );
+  const chart = (chartRows as any[])[0];
+  let sizeChart = null;
+  if (chart) {
+    const [columnRows, rowRows] = await Promise.all([
+      db.query("SELECT column_key, label FROM size_chart_columns WHERE size_chart_id = ? ORDER BY sort_order, id", [chart.id]),
+      db.query("SELECT size_label, measurements FROM size_chart_rows WHERE size_chart_id = ? ORDER BY sort_order, id", [chart.id]),
+    ]);
+    sizeChart = {
+      ...chart,
+      columns: columnRows[0],
+      rows: (rowRows[0] as any[]).map((row) => ({ ...row, measurements: parseJson(row.measurements) })),
+    };
+  }
+
+  const sale = (saleRows[0] as any[])[0];
   return {
     ...product,
-    images: (imageRows as any[]).map((image) => image.image_url),
-    colors: (colorRows as any[]).map((color) => ({
-      name: color.color_name,
-      code: color.color_code,
-    })),
+    images: imageRows.map((image) => image.image_url),
+    colors: (colorRows[0] as any[]).map((color) => ({ name: color.color_name, code: color.color_code })),
+    fabrics: (fabricRows[0] as any[]).map((fabric) => fabric.fabric_name),
+    standard_sizes: sizeRows[0],
+    discount_price: sale?.sale_price ?? null,
+    measurement_profile: measurementProfile,
+    size_chart: sizeChart,
   };
-};
+}
 
 
 

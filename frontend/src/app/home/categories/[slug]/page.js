@@ -2,6 +2,8 @@ import api from "@/lib/axios";
 import Heading from "@/components/heading";
 import ProductCard from "@/components/prductCard";
 
+export const instant = false;
+
 export default async function CategoryProductsPage({ params }) {
   const { slug } = await params;
   let products;
