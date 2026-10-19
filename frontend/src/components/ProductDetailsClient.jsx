@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import api from "@/lib/axios";
+import {
+  addCartItem,
+  getWishlistIdentity,
+  getWishlistItems,
+  isStorefrontUserAuthenticated,
+  toggleWishlistItem,
+} from "@/lib/storefront";
 import { FiHeart, FiMinus, FiPlus, FiTruck, 
   FiX, FiZoomIn, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
@@ -75,18 +84,94 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
   const [size, setSize] = useState("");
   const [unit, setUnit] = useState("in");
   const [measurements, setMeasurements] = useState({});
-  const [referencePhotoUrl, setReferencePhotoUrl] = useState("");
+  const [referencePhoto, setReferencePhoto] = useState(null);
+  const [referencePhotoPreview, setReferencePhotoPreview] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [howTo, setHowTo] = useState(false);
   const [error, setError] = useState("");
   const profile = product.measurement_profile;
   const customAvailable = Boolean(product.supports_custom_measurement && profile);
 
-  function submit() {
+  useEffect(() => {
+    if (!referencePhoto) {
+      setReferencePhotoPreview("");
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(referencePhoto);
+    setReferencePhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [referencePhoto]);
+
+  function handleReferencePhotoChange(event) {
+    const file = event.target.files?.[0] || null;
+    setError("");
+
+    if (!file) {
+      setReferencePhoto(null);
+      return;
+    }
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setReferencePhoto(null);
+      event.target.value = "";
+      setError("Please choose a JPG, PNG, or WebP image.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setReferencePhoto(null);
+      event.target.value = "";
+      setError("The reference photo must be 5 MB or smaller.");
+      return;
+    }
+
+    setReferencePhoto(file);
+  }
+
+  async function submit() {
     if (!confirmed) return setError("Please confirm that your measurements are correct.");
     if (type === "standard" && !size) return setError("Please select a size.");
     setError("");
-    const measurementSelection = { selectionType: type, standardSize: size || undefined, unit, measurements, referencePhotoUrl: referencePhotoUrl || undefined, confirmed };
+
+    let referencePhotoUrl;
+    if (type === "custom" && referencePhoto) {
+      setUploadingPhoto(true);
+      try {
+        const formData = new FormData();
+        formData.append("photo", referencePhoto);
+        const response = await api.post("/products/measurement-reference-photo", formData);
+        const uploadUrl = response.data?.data?.url;
+        const backendUrl =
+          process.env.NEXT_PUBLIC_BACKEND_URL ||
+          api.defaults.baseURL?.replace(/\/api\/?$/, "");
+
+        if (typeof uploadUrl !== "string" || !backendUrl) {
+          throw new Error("The uploaded photo URL could not be read.");
+        }
+
+        referencePhotoUrl = new URL(uploadUrl, backendUrl).toString();
+      } catch (uploadError) {
+        setError(
+          uploadError.response?.data?.message ||
+            uploadError.message ||
+            "The reference photo could not be uploaded. Please try again."
+        );
+        setUploadingPhoto(false);
+        return;
+      }
+      setUploadingPhoto(false);
+    }
+
+    const measurementSelection = {
+      selectionType: type,
+      standardSize: size || undefined,
+      unit,
+      measurements,
+      referencePhotoUrl,
+      confirmed,
+    };
     onSaved(measurementSelection);
     onClose();
   }
@@ -169,12 +254,21 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
           <label className="mt-5 block text-sm font-semibold">
             Reference / measurement photo <span className="font-normal text-plum/60">(optional)</span>
             <input
-              className="mt-2 block w-full border border-dashed border-plum/25 bg-white px-3 py-3 font-normal"
-              onChange={(event) => setReferencePhotoUrl(event.target.value)}
-              placeholder="Paste uploaded photo URL"
-              type="url"
-              value={referencePhotoUrl}
+              accept="image/jpeg,image/png,image/webp"
+              className="mt-2 block w-full border border-dashed border-plum/25 bg-white px-3 py-3 font-normal file:mr-3 file:border-0 file:bg-beige file:px-3 file:py-2"
+              disabled={uploadingPhoto}
+              onChange={handleReferencePhotoChange}
+              type="file"
             />
+            <span className="mt-2 block text-xs font-normal text-plum/60">JPG, PNG, or WebP · up to 5 MB</span>
+            {referencePhoto && referencePhotoPreview && (
+              <div className="mt-3 flex items-center gap-3">
+                <div className="relative size-20 overflow-hidden border border-plum/15">
+                  <Image alt="Selected reference photo preview" className="object-cover" fill src={referencePhotoPreview} unoptimized />
+                </div>
+                <span className="break-all text-xs font-normal text-plum/70">{referencePhoto.name}</span>
+              </div>
+            )}
           </label>
         </div>
       )}
@@ -183,14 +277,15 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
         I confirm that the measurements I provided are correct.
       </label>
       {error && <p className="mt-3 text-sm font-medium text-burgundy">{error}</p>}
-      <button className="mt-5 w-full bg-burgundy px-5 py-4 text-sm font-bold tracking-[.1em] text-cream uppercase" onClick={submit} type="button">
-        Continue
+      <button className="mt-5 w-full bg-burgundy px-5 py-4 text-sm font-bold tracking-[.1em] text-cream uppercase disabled:cursor-wait disabled:opacity-60" disabled={uploadingPhoto} onClick={submit} type="button">
+        {uploadingPhoto ? "Uploading photo..." : "Continue"}
       </button>
     </Dialog>
   );
 }
 
 export default function ProductDetailsClient({ product }) {
+  const router = useRouter();
   const images = product.images || [];
   const [active, setActive] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -206,27 +301,75 @@ export default function ProductDetailsClient({ product }) {
   const sale = product.discount_price && Number(product.discount_price) < price ? Number(product.discount_price) : null;
   const stock = Number(product.stock || 0);
 
+  useEffect(() => {
+    const syncWishlist = () => {
+      setWishlist(
+        getWishlistItems().some(
+          (item) => item.key === getWishlistIdentity(product),
+        ),
+      );
+    };
+    syncWishlist();
+    window.addEventListener("storefront:changed", syncWishlist);
+    window.addEventListener("storage", syncWishlist);
+    window.addEventListener("auth:changed", syncWishlist);
+    window.addEventListener("auth:logged-out", syncWishlist);
+    return () => {
+      window.removeEventListener("storefront:changed", syncWishlist);
+      window.removeEventListener("storage", syncWishlist);
+      window.removeEventListener("auth:changed", syncWishlist);
+      window.removeEventListener("auth:logged-out", syncWishlist);
+    };
+  }, [product]);
+
   function beginCheckout(intent) {
+    if (!isStorefrontUserAuthenticated()) {
+      router.push(`/signup?next=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
     if (!selectedColor && product.colors?.length) return setNotice("Please select a color before continuing.");
     setCheckoutIntent(intent);
     setSizeSelection(true);
   }
 
   function completeSelection(measurementSelection) {
-    const purchasePayload = {
+    if (!isStorefrontUserAuthenticated()) {
+      setSizeSelection(false);
+      router.push(`/signup?next=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    const cartItem = {
+      key: `${product.id}:${selectedColor?.name || ""}:${JSON.stringify(measurementSelection)}`,
       productId: product.id,
       productSlug: product.slug,
       productTitle: product.title,
       image: images[active] || null,
       color: selectedColor ? { name: selectedColor.name, code: selectedColor.code } : null,
       quantity,
+      stock,
       unitPrice: sale || price,
-      totalPrice: (sale || price) * quantity,
-      measurementSelection,
-      intent: checkoutIntent,
+      selection: measurementSelection,
     };
-    console.log("Purchase payload (ready for backend):", purchasePayload);
-    setNotice(checkoutIntent === "buy" ? "Purchase data is ready. Check the browser console." : "Item data is ready to add to cart. Check the browser console.");
+
+    if (checkoutIntent === "buy") {
+      sessionStorage.setItem("selaigor:checkout-draft", JSON.stringify([cartItem]));
+      router.push("/checkout");
+      return;
+    }
+
+    addCartItem(cartItem);
+    setNotice("Added to your cart.");
+  }
+
+  function toggleFavorite() {
+    if (!isStorefrontUserAuthenticated()) {
+      router.push(`/signup?next=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    setWishlist(toggleWishlistItem({
+      ...product,
+      image: images[0] || null,
+    }));
   }
 
   function moveLens(event) {
@@ -355,7 +498,7 @@ export default function ProductDetailsClient({ product }) {
               <button className="border border-burgundy px-4 py-4 text-sm font-bold text-burgundy uppercase disabled:opacity-40" disabled={!stock} onClick={() => beginCheckout("cart")} type="button">
                 Add to cart
               </button>
-              <button aria-label="Wishlist" className={`grid size-14 place-items-center border ${wishlist ? "border-burgundy bg-burgundy text-cream" : "border-plum/20"}`} onClick={() => setWishlist(!wishlist)} type="button">
+              <button aria-label={wishlist ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={wishlist} className={`grid size-14 place-items-center border ${wishlist ? "border-burgundy bg-burgundy text-cream" : "border-plum/20"}`} onClick={toggleFavorite} type="button">
                 <FiHeart fill={wishlist ? "currentColor" : "none"} />
               </button>
             </div>

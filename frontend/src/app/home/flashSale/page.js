@@ -19,6 +19,7 @@ async function FlashSaleContent() {
       image: product.images?.[0] ?? product.image ?? null,
       price: product.original_price ?? product.price,
       discountPrice: product.sale_price ?? product.discount_price ?? null,
+      mainCategory: product.mainCategory,
     }));
   } catch (error) {
     console.error("Unable to fetch flash sale products:", error);

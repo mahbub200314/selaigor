@@ -4,11 +4,13 @@ import productRoutes from './routes/productRoutes'
 import categoryRoutes from './routes/categoriesRoutes'
 import heroRoutes from './routes/heroRoutes';
 import authRoutes from './routes/authRoutes'
+import path from "node:path";
+import orderRoutes from "./routes/orderRoutes";
 const app = express();
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static("public"));
+app.use(express.static(path.join(__dirname, "../public")));
 
 app.get("/", (req, res) => {
   res.json({
@@ -17,6 +19,7 @@ app.get("/", (req, res) => {
 });
 
 app.use('/api/auth', authRoutes)
+app.use('/api/orders', orderRoutes)
 app.use('/api/hero', heroRoutes)
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes)

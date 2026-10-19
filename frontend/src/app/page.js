@@ -2,10 +2,12 @@ import Hero from "@/components/Hero";
 import { Suspense } from "react";
 import CategoriesPage from "./home/categories/page";
 import NewArrivals from "./home/newArrivals/page";
-import FlashSale from "./home/flashSale/page";
-import AllProducts from "./home/allProducts/page";
+// import FlashSale from "./home/flashSale/page";
+// import AllProducts from "./home/allProducts/page";
 import WomenCollection from "./home/collectionBanner/womenCollection/page";
 import KidsCollection from "./home/collectionBanner/kidsCollection/page";
+import WomenProducts from "./home/womenProducts/page";
+import KidsProducts from "./home/kidsProducts/page";
 
 export default function Home() {
   return (
@@ -15,9 +17,11 @@ export default function Home() {
         <CategoriesPage/>
         <NewArrivals/>
         <WomenCollection/>
-        <FlashSale/>
+        <WomenProducts/>
+        {/* <FlashSale/> */}
         <KidsCollection/>
-        <AllProducts/>
+        <KidsProducts/>
+        {/* <AllProducts/> */}
       </Suspense>
     </div>
   );

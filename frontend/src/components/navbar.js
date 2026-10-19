@@ -1,7 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import api from "@/lib/axios";
+import { getCartCount, getWishlistCount } from "@/lib/storefront";
 import {
   FiHeart,
   FiMenu,
@@ -16,7 +19,7 @@ import {
 export const navigationItems = [
   { label: "Home", href: "/" },
   { label: "Women", href: "/shop?collection=women" },
-  { label: "Kids", href: "/kids" },
+  { label: "Kids", href: "/shop?collection=kids" },
   { label: "Mom & Mini", href: "/mom-and-mini" },
   { label: "Custom Collection", href: "/custom-collection" },
   { label: "New Arrivals", href: "/shop?collection=new-arrivals" },
@@ -24,7 +27,7 @@ export const navigationItems = [
   { label: "All Products", href: "/shop" },
   { label: "How It Works", href: "/how-it-works" },
   { label: "Size Guide", href: "/size-guide" },
-  { label: "Track Order", href: "/track-order" },
+  { label: "Track Order", href: "/orders" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -35,10 +38,202 @@ const utilityItems = [
   { label: "Cart", href: "/cart", icon: FiShoppingBag, badge: 0 },
 ];
 
+const defaultAvatar = "/default-avatar.svg";
+
+function isNavigationItemActive(item, pathname, activeCollection) {
+  const destination = new URL(item.href, "http://localhost");
+  const matchesPath = pathname === destination.pathname ||
+    pathname.startsWith(`${destination.pathname}/`);
+
+  if (!matchesPath) return false;
+
+  const collection = destination.searchParams.get("collection");
+  if (collection) return activeCollection === collection;
+  if (destination.pathname === "/shop") return !activeCollection;
+
+  return true;
+}
+
+function getProfileImage(user) {
+  const image = (
+    user?.profileImage ||
+    user?.profile_image ||
+    user?.avatarUrl ||
+    user?.avatar_url ||
+    user?.avatar ||
+    user?.photoUrl ||
+    user?.photo_url ||
+    user?.picture ||
+    user?.image ||
+    defaultAvatar
+  );
+  if (image === defaultAvatar || /^https?:\/\//i.test(image) || image.startsWith("data:")) return image;
+  return `${(process.env.NEXT_PUBLIC_API_URL || "").replace(/\/api\/?$/, "")}${image}`;
+}
+
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [showNavigation, setShowNavigation] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userRole, setUserRole] = useState("");
+  const [profileImage, setProfileImage] = useState(defaultAvatar);
+  const [cartCount, setCartCount] = useState(0);
+  const [wishlistCount, setWishlistCount] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchProducts, setSearchProducts] = useState([]);
+  const [searchProductsLoaded, setSearchProductsLoaded] = useState(false);
+  const [searchRetry, setSearchRetry] = useState(0);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [productsError, setProductsError] = useState("");
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [activeCollection, setActiveCollection] = useState(null);
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const searchSuggestions = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query) return [];
+
+    const terms = query.split(/\s+/);
+    return searchProducts
+      .map((product) => {
+        const title = String(product.title || product.name || "");
+        const category = String(product.category || "");
+        const mainCategory = String(product.mainCategory || "");
+        const searchable = `${title} ${category} ${mainCategory}`.toLocaleLowerCase();
+        const matches = terms.every((term) => searchable.includes(term));
+        const titleMatch = title.toLocaleLowerCase().startsWith(query);
+        return { ...product, _matches: matches, _titleMatch: titleMatch };
+      })
+      .filter((product) => product._matches)
+      .sort((a, b) => Number(b._titleMatch) - Number(a._titleMatch))
+      .slice(0, 6);
+  }, [searchProducts, searchQuery]);
+
+  useEffect(() => {
+    if (!isSearchOpen || searchProductsLoaded) return;
+
+    setProductsLoading(true);
+    setProductsError("");
+    api.get("/products")
+      .then((response) => {
+        const products = response.data?.data;
+        if (!Array.isArray(products)) {
+          throw new Error("Unexpected products response");
+        }
+        setSearchProducts(products);
+        setSearchProductsLoaded(true);
+      })
+      .catch((error) => {
+        console.error("Unable to load products for search suggestions:", error);
+        setProductsError("Product suggestions could not be loaded.");
+      })
+      .finally(() => {
+        setProductsLoading(false);
+      });
+  }, [isSearchOpen, searchProductsLoaded, searchRetry]);
+
+  useEffect(() => {
+    const syncActiveCollection = () => {
+      setActiveCollection(new URLSearchParams(window.location.search).get("collection"));
+    };
+
+    syncActiveCollection();
+    window.addEventListener("popstate", syncActiveCollection);
+    return () => window.removeEventListener("popstate", syncActiveCollection);
+  }, [pathname]);
+
+  useEffect(() => {
+    const syncStorefrontCounts = () => {
+      setCartCount(getCartCount());
+      setWishlistCount(getWishlistCount());
+    };
+    const syncAuthState = () => {
+      const token = sessionStorage.getItem("authToken");
+      setIsAuthenticated(Boolean(token));
+
+      if (!token) {
+        setUserRole("");
+        setProfileImage(defaultAvatar);
+        return;
+      }
+
+      const storedUser = sessionStorage.getItem("authUser");
+      if (!storedUser) {
+        setUserRole("");
+        setProfileImage(defaultAvatar);
+        return;
+      }
+
+      try {
+        const user = JSON.parse(storedUser);
+        setUserRole(user.role || "");
+        setProfileImage(getProfileImage(user));
+      } catch (error) {
+        console.error("Unable to read the saved user profile:", error);
+        setUserRole("");
+        setProfileImage(defaultAvatar);
+      }
+    };
+
+    syncAuthState();
+    syncStorefrontCounts();
+    window.addEventListener("auth:changed", syncAuthState);
+    window.addEventListener("auth:changed", syncStorefrontCounts);
+    window.addEventListener("auth:logged-out", syncStorefrontCounts);
+    window.addEventListener("storage", syncAuthState);
+    window.addEventListener("storefront:changed", syncStorefrontCounts);
+    window.addEventListener("storage", syncStorefrontCounts);
+
+    return () => {
+      window.removeEventListener("auth:changed", syncAuthState);
+      window.removeEventListener("auth:changed", syncStorefrontCounts);
+      window.removeEventListener("auth:logged-out", syncStorefrontCounts);
+      window.removeEventListener("storage", syncAuthState);
+      window.removeEventListener("storefront:changed", syncStorefrontCounts);
+      window.removeEventListener("storage", syncStorefrontCounts);
+    };
+  }, []);
+
+  function submitSearch(event) {
+    event.preventDefault();
+    const query = searchQuery.trim();
+    if (!query) return;
+    setIsSearchOpen(false);
+    setIsMenuOpen(false);
+    setActiveCollection(null);
+    router.push(`/shop?q=${encodeURIComponent(query)}`);
+  }
+
+  function openProductSuggestion(product) {
+    if (!product.slug) return;
+    setIsSearchOpen(false);
+    setSearchQuery("");
+    setActiveSuggestion(-1);
+    router.push(`/products/${encodeURIComponent(product.slug)}`);
+  }
+
+  function handleSearchKeyDown(event) {
+    if (event.key === "ArrowDown" && searchSuggestions.length) {
+      event.preventDefault();
+      setActiveSuggestion((index) => (index + 1) % searchSuggestions.length);
+    } else if (event.key === "ArrowUp" && searchSuggestions.length) {
+      event.preventDefault();
+      setActiveSuggestion((index) => (
+        index <= 0 ? searchSuggestions.length - 1 : index - 1
+      ));
+    } else if (
+      event.key === "Enter" &&
+      activeSuggestion >= 0 &&
+      searchSuggestions[activeSuggestion]
+    ) {
+      event.preventDefault();
+      openProductSuggestion(searchSuggestions[activeSuggestion]);
+    } else if (event.key === "Escape") {
+      setActiveSuggestion(-1);
+    }
+  }
 
   useEffect(() => {
     let previousScrollY = window.scrollY;
@@ -64,7 +259,7 @@ export default function Navbar() {
   return (
     <>
     <header className="sticky top-0 z-50 border-b border-plum/10 bg-cream/95 text-plum shadow-[0_8px_30px_rgb(74_24_48_/_0.06)] backdrop-blur-md">
-      <div className="mx-auto flex h-[4.75rem] max-w-[92rem] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-[4.75rem] max-w-[98rem] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-6">
         <button
           aria-expanded={isMenuOpen}
           aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -82,8 +277,13 @@ export default function Navbar() {
         </a>
 
         <nav aria-label="Account links" className="flex shrink-0 items-center gap-0.5 sm:gap-2">
-          {utilityItems.map(({ label, href, icon: Icon, badge }) =>
-            label === "Search" ? (
+          {utilityItems.map(({ label, href, icon: Icon }) => {
+            const badge = label === "Cart"
+              ? cartCount
+              : label === "Wishlist"
+                ? wishlistCount
+                : 0;
+            return label === "Search" ? (
               <button
                 aria-expanded={isSearchOpen}
                 aria-label={isSearchOpen ? "Close search" : "Open search"}
@@ -101,10 +301,28 @@ export default function Navbar() {
               <a
                 aria-label={label}
                 className="group relative grid size-9 place-items-center rounded-full text-plum transition hover:bg-beige hover:text-burgundy sm:size-10 sm:w-auto sm:grid-flow-col sm:gap-2 sm:px-3"
-                href={href}
+                href={
+                  label === "Account / Login"
+                    ? isAuthenticated
+                      ? "/profile"
+                      : "/signup"
+                    : href
+                }
                 key={label}
               >
-                <Icon size={19} strokeWidth={1.7} />
+                {label === "Account / Login" && isAuthenticated ? (
+                  <img
+                    src={profileImage}
+                    alt=""
+                    className="size-7 rounded-full border border-plum/15 object-cover sm:size-8"
+                    onError={(event) => {
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = defaultAvatar;
+                    }}
+                  />
+                ) : (
+                  <Icon size={19} strokeWidth={1.7} />
+                )}
                 <span className="hidden text-xs font-semibold whitespace-nowrap xl:block">
                   {label}
                 </span>
@@ -114,8 +332,8 @@ export default function Navbar() {
                   </span>
                 )}
               </a>
-            ),
-          )}
+            );
+          })}
         </nav>
       </div>
 
@@ -125,14 +343,92 @@ export default function Navbar() {
           role="search"
         >
           <div className="mx-auto max-w-2xl">
-            <input
-              aria-label="Search products"
-              autoFocus
-              className="min-w-0 flex-1 rounded-full border border-plum/20 bg-white px-4 py-3 text-sm text-plum outline-none transition placeholder:text-plum/50 focus:border-rose-gold focus:ring-2 focus:ring-rose-gold/20"
-              name="q"
-              placeholder="Search products..."
-              type="search"
-            />
+            <form className="flex gap-2" onSubmit={submitSearch}>
+              <input
+                aria-activedescendant={activeSuggestion >= 0 ? `search-suggestion-${activeSuggestion}` : undefined}
+                aria-autocomplete="list"
+                aria-controls="navbar-search-suggestions"
+                aria-expanded={Boolean(searchQuery.trim())}
+                aria-label="Search products"
+                autoComplete="off"
+                autoFocus
+                className="min-w-0 flex-1 rounded-full border border-plum/20 bg-white px-4 py-3 text-sm text-plum outline-none transition placeholder:text-plum/50 focus:border-rose-gold focus:ring-2 focus:ring-rose-gold/20"
+                name="q"
+                onChange={(event) => {
+                  setSearchQuery(event.target.value);
+                  setActiveSuggestion(-1);
+                }}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search products..."
+                role="combobox"
+                type="search"
+                value={searchQuery}
+              />
+              <button
+                className="rounded-full bg-burgundy px-5 py-3 text-sm font-bold text-cream transition hover:bg-plum disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!searchQuery.trim()}
+                type="submit"
+              >
+                Search
+              </button>
+            </form>
+            {searchQuery.trim() && (
+              <div
+                className="mt-2 overflow-hidden rounded-xl border border-plum/10 bg-white shadow-lg"
+                id="navbar-search-suggestions"
+                role="listbox"
+              >
+                {productsLoading ? (
+                  <p className="px-4 py-3 text-sm text-plum/60">Loading product suggestions…</p>
+                ) : productsError ? (
+                  <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-burgundy" role="alert">
+                    <span>{productsError}</span>
+                    <button className="shrink-0 font-bold underline" onClick={() => setSearchRetry((retry) => retry + 1)} type="button">Retry</button>
+                  </div>
+                ) : searchSuggestions.length ? (
+                  searchSuggestions.map((product, index) => (
+                    <button
+                      aria-selected={activeSuggestion === index}
+                      className={`flex w-full items-center gap-3 border-b border-plum/5 px-3 py-2 text-left last:border-0 hover:bg-beige ${activeSuggestion === index ? "bg-beige" : ""}`}
+                      id={`search-suggestion-${index}`}
+                      key={product.id ?? product.slug}
+                      onClick={() => openProductSuggestion(product)}
+                      onMouseEnter={() => setActiveSuggestion(index)}
+                      role="option"
+                      type="button"
+                    >
+                      <span className="relative size-12 shrink-0 overflow-hidden bg-beige">
+                        {(product.images?.[0] || product.image) && (
+                          <Image
+                            alt=""
+                            className="object-cover"
+                            fill
+                            sizes="48px"
+                            src={product.images?.[0] || product.image}
+                          />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-plum">
+                          {product.title || product.name}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-plum/55">
+                          {[product.category, product.mainCategory].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-sm font-bold text-burgundy">
+                        ৳{Number(product.discount_price || product.price || 0).toLocaleString("en-BD")}
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <p className="px-4 py-3 text-sm text-plum/60">No matching products. Press Enter to search all products.</p>
+                )}
+              </div>
+            )}
+            <p className="mt-2 text-xs text-plum/55">
+              Type to see matching products. Press Enter to view all results.
+            </p>
           </div>
         </div>
       )}
@@ -146,9 +442,14 @@ export default function Navbar() {
           aria-label="Main navigation"
           className="mx-auto flex min-h-14 max-w-[92rem] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-3 xl:gap-x-6 xl:px-6"
         >
-          {navigationItems.map((item) => (
+          {[...navigationItems, ...(userRole === "admin" || userRole === "manager" ? [{ label: "Review Orders", href: "/profile/adminProfile" }] : [])].map((item) => (
             <a
-              className="relative whitespace-nowrap py-1 text-xs font-bold tracking-wide text-plum/80 transition hover:text-burgundy after:absolute after:inset-x-0 after:-bottom-1 after:h-px after:origin-left after:scale-x-0 after:bg-rose-gold after:transition-transform hover:after:scale-x-100"
+              aria-current={isNavigationItemActive(item, pathname, activeCollection) ? "page" : undefined}
+              className={`relative whitespace-nowrap rounded-md px-2 py-1 text-xs font-bold tracking-wide transition after:absolute after:inset-x-2 after:-bottom-1 after:h-0.5 after:origin-left after:bg-rose-gold after:transition-transform ${
+                isNavigationItemActive(item, pathname, activeCollection)
+                  ? "bg-rose-gold/15 text-burgundy after:scale-x-100"
+                  : "text-plum/80 hover:bg-beige hover:text-burgundy after:scale-x-0 hover:after:scale-x-100"
+              }`}
               href={item.href}
               key={item.label}
             >
@@ -192,9 +493,14 @@ export default function Navbar() {
             </button>
           </div>
           <nav aria-label="Mobile main navigation" className="mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto">
-            {navigationItems.map((item) => (
+            {[...navigationItems, ...(userRole === "admin" || userRole === "manager" ? [{ label: "Review Orders", href: "/profile/adminProfile" }] : [])].map((item) => (
               <a
-                className="border-b border-plum/10 py-3 text-sm font-semibold text-plum transition hover:pl-2 hover:text-burgundy"
+                aria-current={isNavigationItemActive(item, pathname, activeCollection) ? "page" : undefined}
+                className={`border-b border-plum/10 py-3 pl-3 text-sm font-semibold transition ${
+                  isNavigationItemActive(item, pathname, activeCollection)
+                    ? "border-l-2 border-l-burgundy bg-rose-gold/15 text-burgundy"
+                    : "text-plum hover:pl-4 hover:text-burgundy"
+                }`}
                 href={item.href}
                 key={item.label}
                 onClick={() => setIsMenuOpen(false)}
@@ -221,7 +527,13 @@ export default function Navbar() {
               ) : (
                 <a
                   className="flex items-center gap-2 rounded-lg bg-beige px-3 py-2.5 text-xs font-bold text-plum"
-                  href={href}
+                  href={
+                    label === "Account / Login"
+                      ? isAuthenticated
+                        ? "/profile"
+                        : "/signup"
+                      : href
+                  }
                   key={label}
                 >
                   <Icon size={16} />

@@ -20,6 +20,21 @@ const collectionDetails = {
     title: "Women's Collection",
     description: "Find pieces designed for every beautiful moment.",
   },
+  kids: {
+    eyebrow: "MADE FOR LITTLE ONES",
+    title: "Kids' Collection",
+    description: "Discover comfortable styles for every little adventure.",
+  },
+  "top-women": {
+    eyebrow: "CUSTOMER FAVOURITES",
+    title: "Top Women's Collection",
+    description: "The most purchased pieces from our women's collection.",
+  },
+  "top-kids": {
+    eyebrow: "LITTLE CUSTOMER FAVOURITES",
+    title: "Top Kids' Collection",
+    description: "The most purchased pieces from our kids' collection.",
+  },
   "best-sellers": {
     eyebrow: "MOST LOVED",
     title: "Best Sellers",
@@ -32,12 +47,22 @@ const collectionDetails = {
   },
 };
 
-export default function CatalogProducts({ products, collection = "all" }) {
-  const [search, setSearch] = useState("");
+export default function CatalogProducts({ products, collection = "all", initialSearch = "" }) {
+  const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState("all");
   const [priceOrder, setPriceOrder] = useState("none");
-  const [sort, setSort] = useState("date-new");
-  const details = collectionDetails[collection] ?? collectionDetails.all;
+  const [sort, setSort] = useState(
+    collection === "top-women" || collection === "top-kids"
+      ? "best-selling"
+      : "date-new",
+  );
+  const details = initialSearch.trim()
+    ? {
+        eyebrow: "SEARCH RESULTS",
+        title: `Results for “${initialSearch.trim()}”`,
+        description: "Products matching your search.",
+      }
+    : collectionDetails[collection] ?? collectionDetails.all;
   const categories = [...new Set(products.map((product) => product.category).filter(Boolean))];
   const hasActiveFilters = Boolean(search.trim()) || category !== "all" || priceOrder !== "none" || sort !== "date-new";
 
@@ -45,20 +70,28 @@ export default function CatalogProducts({ products, collection = "all" }) {
     setSearch("");
     setCategory("all");
     setPriceOrder("none");
-    setSort("date-new");
+    setSort(
+      collection === "top-women" || collection === "top-kids"
+        ? "best-selling"
+        : "date-new",
+    );
   };
 
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
     if (collection === "women") {
-      result = result.filter((product) => product.category?.toLowerCase().includes("women"));
+      result = result.filter((product) => product.mainCategory === "women");
+    }
+
+    if (collection === "kids") {
+      result = result.filter((product) => product.mainCategory === "kids");
     }
 
     if (category !== "all") result = result.filter((product) => product.category === category);
     if (search.trim()) {
       const term = search.trim().toLowerCase();
-      result = result.filter((product) => `${product.title} ${product.category}`.toLowerCase().includes(term));
+      result = result.filter((product) => `${product.title} ${product.category} ${product.mainCategory}`.toLowerCase().includes(term));
     }
     return result.sort((a, b) => {
       if (priceOrder === "low-high") return Number(a.price) - Number(b.price);
@@ -137,7 +170,11 @@ export default function CatalogProducts({ products, collection = "all" }) {
             {filteredProducts.map((product) => <ProductCard imageHeight="clamp(300px, 31vw, 430px)" key={product.slug} product={product} />)}
           </div>
         ) : (
-          <div className="border border-dashed border-plum/25 py-20 text-center text-sm text-plum/70">No products match these filters.</div>
+          <div className="border border-dashed border-plum/25 py-20 text-center text-sm font-semibold uppercase tracking-wide text-plum/70">
+            {collection === "top-women" || collection === "top-kids"
+              ? "Top products are not available now."
+              : "No products match these filters."}
+          </div>
         )}
           </div>
         </div>

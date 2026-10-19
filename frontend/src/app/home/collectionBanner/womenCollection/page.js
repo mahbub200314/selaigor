@@ -7,8 +7,8 @@ const collection = {
   title: ["WOMEN", "POPULAR", "COLLECTION"],
   description:
     "Discover thoughtfully curated styles, timeless designs and beautiful essentials for a more conscious wardrobe.",
-  buttonText: "WOMEN'S COLLECTION",
-  buttonLink: "/categories/women",
+  buttonText: "TOP WOMEN'S COLLECTION",
+  buttonLink: "/shop?collection=top-women",
 
   images: [
     {

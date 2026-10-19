@@ -20,6 +20,9 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
+    resolveAlias: {
+      "@/*": "./src/*",
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

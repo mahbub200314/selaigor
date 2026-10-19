@@ -1,9 +1,79 @@
 import { Request, Response } from "express";
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { getAllProducts, getFlashSaleProducts,
    getNewArrivalProducts, getProductById, getProductBySlug,
-   getProductsByCategories }
+   getProductsByCategories, getTopSellingProducts }
     from "../models/productModel";
 import { createMeasurementSubmission } from "../models/measurementModel";
+
+export const uploadMeasurementReferencePhoto = async (
+  req: Request,
+  res: Response,
+) => {
+  const file = req.file;
+  if (!file) {
+    return res.status(400).json({
+      success: false,
+      message: "Please choose a JPG, PNG, or WebP photo to upload.",
+    });
+  }
+
+  const isJpeg =
+    file.mimetype === "image/jpeg" &&
+    file.buffer[0] === 0xff &&
+    file.buffer[1] === 0xd8 &&
+    file.buffer[2] === 0xff;
+  const isPng =
+    file.mimetype === "image/png" &&
+    file.buffer.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+  const isWebp =
+    file.mimetype === "image/webp" &&
+    file.buffer.toString("ascii", 0, 4) === "RIFF" &&
+    file.buffer.toString("ascii", 8, 12) === "WEBP";
+
+  if (!isJpeg && !isPng && !isWebp) {
+    return res.status(400).json({
+      success: false,
+      message: "The selected file is not a valid JPG, PNG, or WebP image.",
+    });
+  }
+
+  const extension =
+    file.mimetype === "image/jpeg"
+      ? "jpg"
+      : file.mimetype === "image/png"
+        ? "png"
+        : "webp";
+  const filename = `${randomUUID()}.${extension}`;
+  const uploadDirectory = path.join(
+    __dirname,
+    "../../public/uploads/measurement-references",
+  );
+
+  try {
+    await mkdir(uploadDirectory, { recursive: true });
+    await writeFile(path.join(uploadDirectory, filename), file.buffer, {
+      flag: "wx",
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        url: `/uploads/measurement-references/${filename}`,
+      },
+    });
+  } catch (error) {
+    console.error("Failed to store measurement reference photo:", error);
+    return res.status(500).json({
+      success: false,
+      message: "The reference photo could not be saved. Please try again.",
+    });
+  }
+};
 
 
 // get all product....
@@ -25,6 +95,30 @@ export const getProducts = async (req: Request, res:Response)=>{
         })
     }
 }
+
+export const getTopSellingProductsController = async (
+  req: Request<{ mainCategory: string }>,
+  res: Response,
+) => {
+  const { mainCategory } = req.params;
+  if (mainCategory !== "women" && mainCategory !== "kids") {
+    return res.status(400).json({
+      success: false,
+      message: "Main category must be 'women' or 'kids'.",
+    });
+  }
+
+  try {
+    const products = await getTopSellingProducts(mainCategory);
+    return res.status(200).json({ success: true, data: products });
+  } catch (error) {
+    console.error("Failed to fetch top-selling products:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch top-selling products.",
+    });
+  }
+};
 
 
 

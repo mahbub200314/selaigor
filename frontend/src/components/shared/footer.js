@@ -21,11 +21,10 @@ const footerData = {
     {
       title: "SHOP",
       links: [
-        { label: "Women's Collection", href: "/categories/women" },
-        { label: "Men's Collection", href: "/categories/men" },
-        { label: "Kids' Collection", href: "/categories/kids" },
-        { label: "New Arrivals", href: "/new-arrivals" },
-        { label: "Best Sellers", href: "/best-sellers" },
+        { label: "Women's Collection", href: "/shop?collection=women" },
+        { label: "Kids' Collection", href: "/shop?collection=kids" },
+        { label: "New Arrivals", href: "/shop?collection=new-arrivals" },
+        { label: "Best Sellers", href: "/shop?collection=best-sellers" },
       ],
     },
     {

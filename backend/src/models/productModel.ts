@@ -15,7 +15,8 @@ export const getAllProducts = async () => {
       p.stock,
       p.created_at,
       p.updated_at,
-      c.name AS category
+      c.name AS category,
+      c.main_category AS mainCategory
     FROM products p
     JOIN categories c
       ON p.category_id = c.id
@@ -64,6 +65,85 @@ return products
 
 };
 
+export const getTopSellingProducts = async (mainCategory: "women" | "kids") => {
+  const [productRows] = await db.query(
+    `
+    SELECT
+      p.id,
+      p.category_id,
+      p.title,
+      p.slug,
+      p.description,
+      p.price,
+      p.stock,
+      p.created_at,
+      p.updated_at,
+      c.name AS category,
+      c.main_category AS mainCategory,
+      sales.sales_count AS salesCount
+    FROM products p
+    JOIN categories c ON c.id = p.category_id
+    JOIN (
+      SELECT product_id, SUM(quantity_sold) AS sales_count
+      FROM product_sales
+      GROUP BY product_id
+    ) sales ON sales.product_id = p.id
+    WHERE c.main_category = ?
+    ORDER BY sales.sales_count DESC, p.created_at DESC
+    `,
+    [mainCategory],
+  );
+
+  const products = productRows as any[];
+  if (products.length === 0) return [];
+
+  const productIds = products.map((product) => product.id);
+  const [imageRows, colorRows] = await Promise.all([
+    db.query(
+      `SELECT product_id, image_url, sort_order
+       FROM product_images
+       WHERE product_id IN (?)
+       ORDER BY sort_order ASC`,
+      [productIds],
+    ),
+    db.query(
+      `SELECT product_id, color_name, color_code
+       FROM product_colors
+       WHERE product_id IN (?)`,
+      [productIds],
+    ),
+  ]);
+
+  return products.map((product) => ({
+    ...product,
+    images: (imageRows[0] as any[])
+      .filter((image) => image.product_id === product.id)
+      .map((image) => image.image_url),
+    colors: (colorRows[0] as any[])
+      .filter((color) => color.product_id === product.id)
+      .map((color) => ({ name: color.color_name, code: color.color_code })),
+  }));
+};
+
+export const recordCompletedProductSale = async (
+  productId: number,
+  quantitySold: number,
+) => {
+  if (
+    !Number.isInteger(productId) ||
+    productId <= 0 ||
+    !Number.isInteger(quantitySold) ||
+    quantitySold <= 0
+  ) {
+    throw new Error("A valid product ID and positive sold quantity are required.");
+  }
+
+  await db.query(
+    "INSERT INTO product_sales (product_id, quantity_sold) VALUES (?, ?)",
+    [productId, quantitySold],
+  );
+};
+
 
 
 //get  data BY ID....
@@ -87,7 +167,8 @@ export const getProductById = async (id: number) => {
       p.measurement_profile_id,
       p.created_at,
       p.updated_at,
-      c.name AS category
+      c.name AS category,
+      c.main_category AS mainCategory
     FROM products p
     JOIN categories c
       ON p.category_id = c.id
@@ -139,7 +220,8 @@ export const getProductBySlug = async (slug: string) => {
       p.measurement_profile_id,
       p.created_at,
       p.updated_at,
-      c.name AS category
+      c.name AS category,
+      c.main_category AS mainCategory
     FROM products p
     JOIN categories c
       ON p.category_id = c.id
@@ -199,7 +281,7 @@ async function getProductDetailRelations(product: any, imageRows: any[]) {
     }
   }
 
-  const audience = measurementProfile?.audience ?? (product.category?.toLowerCase().includes("baby") ? "kids" : "women");
+  const audience = measurementProfile?.audience ?? product.mainCategory;
   const [chartRows] = await db.query(
     `SELECT id, name, audience, description
      FROM size_charts
@@ -244,7 +326,8 @@ export const getProductsByCategories = async (slug: string)=>{
   const [productRows] = await db.query(
     `SELECT p.id, p.title, p.slug, p.description, p.price, p.stock, 
             p.created_at, p.updated_at,
-      c.name AS category
+      c.name AS category,
+      c.main_category AS mainCategory
       FROM products p
       JOIN categories c
       ON p.category_id = c.id 
@@ -288,6 +371,7 @@ export const getFlashSaleProducts = async () => {
       p.price AS original_price,
       p.stock,
       c.name AS category,
+      c.main_category AS mainCategory,
 
       fs.sale_price,
       fs.start_time,
@@ -349,7 +433,8 @@ export const getNewArrivalProducts = async () => {
       p.price,
       p.stock,
       p.created_at,
-      c.name AS category
+      c.name AS category,
+      c.main_category AS mainCategory
 
     FROM products p
 

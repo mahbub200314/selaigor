@@ -7,8 +7,8 @@ const collection = {
   title: ["LITTLE", "STYLES FOR", "LITTLE STARS"],
   description:
     "Discover adorable outfits, timeless essentials and playful styles made for every little moment.",
-  buttonText: "EXPLORE KIDS COLLECTION",
-  buttonLink: "/categories/kids",
+  buttonText: "TOP KIDS COLLECTION",
+  buttonLink: "/shop?collection=top-kids",
   images: [
     {
       src: "https://i.pinimg.com/736x/8d/eb/55/8deb55ce68f538d83ca2bc3a8fa2b0d4.jpg",

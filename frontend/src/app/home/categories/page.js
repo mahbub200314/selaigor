@@ -27,6 +27,7 @@ async function CategoriesContent() {
       id: category.id ?? category._id ?? index,
       name: category.name ?? "Category",
       slug: category.slug ?? "",
+      mainCategory: category.mainCategory ?? "women",
       image: toImageUrl(category.image),
     }),
   );
@@ -38,7 +39,7 @@ async function CategoriesContent() {
           eyebrow="EXPLORE OUR COLLECTION"
           title="Shop by"
           highlight="Category"
-          description="Discover the latest trends in women's clothing. From casual wear to festive attire, find your perfect style in every category."
+          description="Explore our women and kids collections, and find the right style for every occasion."
         />
       </header>
       <main>

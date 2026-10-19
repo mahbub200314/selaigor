@@ -18,6 +18,7 @@ function toProductCard(product, collection) {
       ? product.sale_price ?? product.discount_price ?? product.discountPrice ?? null
       : product.discount_price ?? product.discountPrice ?? null,
     category: product.category ?? "",
+    mainCategory: product.mainCategory ?? "women",
     createdAt: product.created_at ?? product.createdAt,
   };
 }
@@ -25,9 +26,12 @@ function toProductCard(product, collection) {
 export default async function ShopPage({ searchParams }) {
   const params = await searchParams;
   const collection = params?.collection ?? "all";
+  const search = typeof params?.q === "string" ? params.q.trim() : "";
   const endpointByCollection = {
     "flash-sale": "/products/flash-sale",
     "new-arrivals": "/products/new-arrivals",
+    "top-women": "/products/top-selling/women",
+    "top-kids": "/products/top-selling/kids",
   };
   const endpoint = endpointByCollection[collection] ?? "/products";
   let products;
@@ -46,5 +50,5 @@ export default async function ShopPage({ searchParams }) {
     throw error;
   }
 
-  return <CatalogProducts collection={collection} products={products} />;
+  return <CatalogProducts collection={collection} initialSearch={search} products={products} />;
 }

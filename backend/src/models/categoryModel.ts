@@ -7,6 +7,7 @@ export const getAllCategories = async () => {
       id,
       name,
       slug,
+      main_category AS mainCategory,
       image,
       created_at
     FROM categories

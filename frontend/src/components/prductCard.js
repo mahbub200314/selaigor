@@ -1,9 +1,16 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  getWishlistIdentity,
+  getWishlistItems,
+  isStorefrontUserAuthenticated,
+  toggleWishlistItem,
+} from "@/lib/storefront";
 
 export default function ProductCard({
   product,
@@ -15,6 +22,28 @@ export default function ProductCard({
   className = "",
 }) {
   const [localFavorite, setLocalFavorite] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    const syncFavorite = () => {
+      setLocalFavorite(
+        getWishlistItems().some(
+          (item) => item.key === getWishlistIdentity(product),
+        ),
+      );
+    };
+    syncFavorite();
+    window.addEventListener("storefront:changed", syncFavorite);
+    window.addEventListener("storage", syncFavorite);
+    window.addEventListener("auth:changed", syncFavorite);
+    window.addEventListener("auth:logged-out", syncFavorite);
+    return () => {
+      window.removeEventListener("storefront:changed", syncFavorite);
+      window.removeEventListener("storage", syncFavorite);
+      window.removeEventListener("auth:changed", syncFavorite);
+      window.removeEventListener("auth:logged-out", syncFavorite);
+    };
+  }, [product]);
 
   const favorite =
     isFavorite !== undefined ? isFavorite : localFavorite;
@@ -23,10 +52,15 @@ export default function ProductCard({
     event.preventDefault();
     event.stopPropagation();
 
+    if (!isStorefrontUserAuthenticated()) {
+      router.push(`/signup?next=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+
     if (onToggleFavorite) {
       onToggleFavorite(product);
     } else {
-      setLocalFavorite((prev) => !prev);
+      setLocalFavorite(toggleWishlistItem(product));
     }
   };
 

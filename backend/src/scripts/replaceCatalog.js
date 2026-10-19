@@ -3,11 +3,11 @@
 // const mysql = require("mysql2/promise");
 
 // const categories = [
-//   ["Womens Sarees", "womens-sarees"], ["Womens Salwar Kameez", "womens-salwar-kameez"],
-//   ["Womens Dresses", "womens-dresses"], ["Womens Tops", "womens-tops"],
-//   ["Womens Kurtis", "womens-kurtis"], ["Womens Nightwear", "womens-nightwear"],
-//   ["Womens Outerwear", "womens-outerwear"], ["Baby Girls", "baby-girls"],
-//   ["Baby Boys", "baby-boys"], ["Newborn Essentials", "newborn-essentials"], ["Baby Winterwear", "baby-winterwear"],
+//   ["Womens Sarees", "womens-sarees", "women"], ["Womens Salwar Kameez", "womens-salwar-kameez", "women"],
+//   ["Womens Dresses", "womens-dresses", "women"], ["Womens Tops", "womens-tops", "women"],
+//   ["Womens Kurtis", "womens-kurtis", "women"], ["Womens Nightwear", "womens-nightwear", "women"],
+//   ["Womens Outerwear", "womens-outerwear", "women"], ["Baby Girls", "baby-girls", "kids"],
+//   ["Baby Boys", "baby-boys", "kids"], ["Newborn Essentials", "newborn-essentials", "kids"], ["Baby Winterwear", "baby-winterwear", "kids"],
 // ];
 
 // const products = [
@@ -41,9 +41,9 @@
 //     }
 
 //     const categoryIds = [];
-//     for (const [name, slug] of categories) {
+//     for (const [name, slug, mainCategory] of categories) {
 //       const image = `https://images.unsplash.com/${imageIds[categoryIds.length]}?auto=format&fit=crop&w=500&q=80`;
-//       const [result] = await db.query("INSERT INTO categories (name, slug, image) VALUES (?, ?, ?)", [name, slug, image]);
+//       const [result] = await db.query("INSERT INTO categories (name, slug, main_category, image) VALUES (?, ?, ?, ?)", [name, slug, mainCategory, image]);
 //       categoryIds.push(result.insertId);
 //     }
 

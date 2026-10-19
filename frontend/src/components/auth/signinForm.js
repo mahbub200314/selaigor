@@ -1,10 +1,11 @@
 
 "use client";
 import api from "@/lib/axios";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { getPostAuthDestination } from "@/lib/authNavigation";
 
 
 const initialForm = {
@@ -17,6 +18,7 @@ const initialForm = {
 
 export default function SignupForm() {
   const router = useRouter();
+  const [nextPath, setNextPath] = useState("");
   const [form, setForm] = useState(initialForm);
   const [agreed, setAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -27,6 +29,13 @@ export default function SignupForm() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
+
+  useEffect(() => {
+    const destination = new URLSearchParams(window.location.search).get("next");
+    if (destination?.startsWith("/") && !destination.startsWith("//")) {
+      setNextPath(destination);
+    }
+  }, []);
 
   const updateField = (e) => {
     const { name, value } = e.target;
@@ -98,6 +107,10 @@ const handleSubmit = async (e) => {
         sessionStorage.setItem("authUser", JSON.stringify(user));
       }
 
+      if (token) {
+        window.dispatchEvent(new Event("auth:changed"));
+      }
+
       setSuccessMessage(
         response.data.message || "Account created successfully!"
       );
@@ -155,10 +168,10 @@ const handleSubmit = async (e) => {
 
             <button
               type="button"
-              onClick={() => router.push("/profile/userProfile")}
+              onClick={() => router.push(getPostAuthDestination("/profile/userProfile"))}
               className="mt-7 w-full rounded-xl bg-rose-700 px-5 py-3.5 font-semibold text-white transition hover:bg-rose-800"
             >
-              Go to Profile
+              {nextPath ? "Continue" : "Go to Profile"}
             </button>
           </div>
         </div>
@@ -427,7 +440,7 @@ const handleSubmit = async (e) => {
         <p className="mt-7 text-center text-sm text-stone-600">
           Already have an account?{" "}
           <Link
-            href="/login"
+            href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"}
             className="font-semibold text-rose-700 hover:text-rose-900"
           >
             Login now

@@ -1,8 +1,8 @@
 
 "use client";
 import api from "@/lib/axios";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   FiEye,
@@ -13,6 +13,7 @@ import {
 } from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
 import Image from "next/image";
+import { getPostAuthDestination } from "@/lib/authNavigation";
 
 export default function LoginForm() {
   const [identifier, setIdentifier] = useState("");
@@ -21,7 +22,33 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
   const [showSuccess, setShowSuccess] = useState(false);
+  const [nextPath, setNextPath] = useState("");
+
+  const clearForm = () => {
+    setIdentifier("");
+    setPassword("");
+    setShowPassword(false);
+    setShowSuccess(false);
+    setError("");
+  };
+
+  useEffect(() => {
+    if (pathname !== "/login") clearForm();
+  }, [pathname]);
+
+  useEffect(() => {
+    const destination = new URLSearchParams(window.location.search).get("next");
+    if (destination?.startsWith("/") && !destination.startsWith("//")) {
+      setNextPath(destination);
+    }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("auth:logged-out", clearForm);
+    return () => window.removeEventListener("auth:logged-out", clearForm);
+  }, []);
 
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
     identifier.trim()
@@ -72,9 +99,10 @@ const handleSubmit = async (e) => {
     // Temporary storage for this integration step.
     // We will improve token storage security next.
     sessionStorage.setItem("authToken", token);
-sessionStorage.setItem("authUser", JSON.stringify(user));
+    sessionStorage.setItem("authUser", JSON.stringify(user));
+    window.dispatchEvent(new Event("auth:changed"));
 
-setShowSuccess(true);
+    setShowSuccess(true);
   } catch (error) {
     if (error.response) {
       setError(
@@ -94,11 +122,13 @@ setShowSuccess(true);
   }
 };
 
-
   const handleSocialLogin = (provider) => {
-    // Google OAuth/firebase backend setup করার পর এখানে
-    // authentication flow চালু করবে।
     setError(`${provider} login এখনো configure করা হয়নি।`);
+  };
+
+  const handleGoToProfile = () => {
+    setShowSuccess(false);
+    router.replace(getPostAuthDestination("/profile"));
   };
 
   return (
@@ -142,10 +172,10 @@ setShowSuccess(true);
 
               <button
                 type="button"
-                onClick={() => router.push("/profile")}
+                onClick={handleGoToProfile}
                 className="mt-7 w-full rounded-xl bg-rose-700 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-rose-800"
               >
-                Go to Profile
+                {nextPath ? "Continue" : "Go to Profile"}
               </button>
             </div>
           </div>
@@ -282,14 +312,12 @@ setShowSuccess(true);
             <FcGoogle size={19} />
             Google
           </button>
-
-         
         </div>
 
         <p className="mt-7 text-center text-sm text-gray-500">
           Don't have an account?{" "}
           <Link
-            href="/signup"
+            href={nextPath ? `/signup?next=${encodeURIComponent(nextPath)}` : "/signup"}
             className="font-semibold text-rose-600 hover:text-rose-700"
           >
             Create Account

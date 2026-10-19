@@ -19,6 +19,7 @@ async function AllProductsContent() {
       image: product.images?.[0] ?? product.image ?? null,
       price: product.price,
       discountPrice: product.discount_price ?? product.discountPrice ?? null,
+      mainCategory: product.mainCategory,
     }));
   } catch (error) {
     console.error("Unable to fetch all products:", error);

@@ -25,6 +25,7 @@ export default async function CategoryProductsPage({ params }) {
       price: product.price,
       discountPrice: product.discount_price ?? product.discountPrice ?? null,
       category: product.category,
+      mainCategory: product.mainCategory,
     }));
   } catch (error) {
     console.error(`Unable to fetch products for category "${slug}":`, error);
@@ -40,7 +41,7 @@ export default async function CategoryProductsPage({ params }) {
         <Heading
           eyebrow="EXPLORE OUR COLLECTION"
           title="Shop"
-          highlight={categoryName}
+          highlight={`${categoryName} · ${products[0]?.mainCategory === "kids" ? "Kids" : "Women"}`}
           description={`Discover products from our ${categoryName} collection.`}
         />
 

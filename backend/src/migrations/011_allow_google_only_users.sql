@@ -1,0 +1,3 @@
+ALTER TABLE users
+    MODIFY COLUMN phone VARCHAR(20) NULL,
+    MODIFY COLUMN password_hash VARCHAR(255) NULL;

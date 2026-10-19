@@ -4,8 +4,11 @@ import { getProducts , getProduct,
     getProductsByCategoryController,
      getFlashSaleProductsController,
      getNewArrivalProductsController,
-     submitMeasurementSelection}
+      getTopSellingProductsController,
+      submitMeasurementSelection,
+      uploadMeasurementReferencePhoto}
       from "../controllers/productController";
+import { parseMeasurementPhoto } from "../middleware/measurementPhotoUpload";
 
 
 const router = Router();
@@ -14,7 +17,9 @@ router.get('/', getProducts);
 router.get('/category/:slug', getProductsByCategoryController);
 router.get('/flash-sale', getFlashSaleProductsController);
 router.get('/new-arrivals' , getNewArrivalProductsController)
+router.get('/top-selling/:mainCategory', getTopSellingProductsController);
 router.get('/slug/:slug', getProductBySlugController);
+router.post('/measurement-reference-photo', parseMeasurementPhoto, uploadMeasurementReferencePhoto);
 router.post('/:id/measurement', submitMeasurementSelection);
 router.get('/:id', getProduct);
 

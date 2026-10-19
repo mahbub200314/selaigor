@@ -38,6 +38,9 @@ export default function CategorySlider({ categories }) {
                   <h3 className="font-serif text-xl font-semibold text-cream sm:text-3xl">
                     {category.name}
                   </h3>
+                  <p className="mt-1 text-xs font-semibold tracking-wide text-cream/80 uppercase">
+                    {category.mainCategory === "kids" ? "Kids" : "Women"}
+                  </p>
                   <a
                     className="mt-3 inline-flex border border-cream bg-cream px-4 py-2 text-xs font-bold tracking-wide text-plum uppercase transition hover:border-rose-gold hover:bg-rose-gold sm:px-5 sm:py-2.5"
                     href={`/home/categories/${category.slug}`}

@@ -1,9 +1,5 @@
-import React from 'react'
+import { redirect } from "next/navigation";
 
-const ForgotPassword = () => {
-  return (
-    <div>ForgotPassword</div>
-  )
+export default function LegacyForgotPasswordPage() {
+  redirect("/forgot-password");
 }
-
-export default ForgotPassword
