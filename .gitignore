@@ -2,3 +2,5 @@ node_modules/
 .env
 .env.local
 .next/
+gosukriya.sql
+gosukriya-utf8.sql
