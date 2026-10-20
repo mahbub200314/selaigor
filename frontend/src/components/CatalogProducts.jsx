@@ -35,6 +35,11 @@ const collectionDetails = {
     title: "Top Kids' Collection",
     description: "The most purchased pieces from our kids' collection.",
   },
+  "mother-child-matching": {
+    eyebrow: "MATCHING MOMENTS",
+    title: "Mother & Child Matching",
+    description: "Coordinated looks for mothers and their daughters or sons.",
+  },
   "best-sellers": {
     eyebrow: "MOST LOVED",
     title: "Best Sellers",
@@ -81,7 +86,10 @@ export default function CatalogProducts({ products, collection = "all", initialS
     let result = [...products];
 
     if (collection === "women") {
-      result = result.filter((product) => product.mainCategory === "women");
+      result = result.filter(
+        (product) =>
+          product.mainCategory === "women" && !product.isMotherChildMatching,
+      );
     }
 
     if (collection === "kids") {

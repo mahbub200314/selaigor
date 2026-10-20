@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getAllProducts, getFlashSaleProducts,
-   getNewArrivalProducts, getProductById, getProductBySlug,
+   getMotherChildMatchingProducts, getNewArrivalProducts, getProductById, getProductBySlug,
    getProductsByCategories, getTopSellingProducts }
     from "../models/productModel";
 import { createMeasurementSubmission } from "../models/measurementModel";
@@ -95,6 +95,22 @@ export const getProducts = async (req: Request, res:Response)=>{
         })
     }
 }
+
+export const getMotherChildMatchingProductsController = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const products = await getMotherChildMatchingProducts();
+    return res.status(200).json({ success: true, data: products });
+  } catch (error) {
+    console.error("Failed to fetch mother-child matching products:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch mother-child matching products.",
+    });
+  }
+};
 
 export const getTopSellingProductsController = async (
   req: Request<{ mainCategory: string }>,

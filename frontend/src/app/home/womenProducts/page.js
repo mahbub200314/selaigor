@@ -14,7 +14,10 @@ async function WomenProductsContent() {
     }
 
     products = items
-      .filter((product) => product.mainCategory === "women")
+      .filter(
+        (product) =>
+          product.mainCategory === "women" && !product.isMotherChildMatching,
+      )
       .map((product) => ({
         slug: product.slug,
         title: product.title,

@@ -8,6 +8,7 @@ import WomenCollection from "./home/collectionBanner/womenCollection/page";
 import KidsCollection from "./home/collectionBanner/kidsCollection/page";
 import WomenProducts from "./home/womenProducts/page";
 import KidsProducts from "./home/kidsProducts/page";
+import MotherChildMatching from "./home/motherChildMatching/page";
 
 export default function Home() {
   return (
@@ -21,6 +22,7 @@ export default function Home() {
         {/* <FlashSale/> */}
         <KidsCollection/>
         <KidsProducts/>
+        <MotherChildMatching/>
         {/* <AllProducts/> */}
       </Suspense>
     </div>

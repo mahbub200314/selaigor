@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { getProducts , getProduct, 
     getProductBySlugController,
+    getMotherChildMatchingProductsController,
     getProductsByCategoryController,
      getFlashSaleProductsController,
      getNewArrivalProductsController,
@@ -14,6 +15,7 @@ import { parseMeasurementPhoto } from "../middleware/measurementPhotoUpload";
 const router = Router();
 
 router.get('/', getProducts);
+router.get('/mother-child-matching', getMotherChildMatchingProductsController);
 router.get('/category/:slug', getProductsByCategoryController);
 router.get('/flash-sale', getFlashSaleProductsController);
 router.get('/new-arrivals' , getNewArrivalProductsController)

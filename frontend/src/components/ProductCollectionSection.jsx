@@ -9,8 +9,9 @@ export default function ProductCollectionSection({
   title,
   highlight,
   description,
+  visibleLimit = 8,
 }) {
-  const visibleProducts = products.slice(0, 8);
+  const visibleProducts = products.slice(0, visibleLimit);
 
   return (
     <section className="bg-cream px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
@@ -37,7 +38,7 @@ export default function ProductCollectionSection({
               />
             ))}
           </div>
-          {products.length > 8 && (
+          {products.length > visibleLimit && (
             <div className="mt-10 text-center">
               <Link
                 className="inline-flex items-center gap-2 border border-plum px-7 py-3 text-sm font-semibold text-plum transition hover:bg-plum hover:text-cream focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum"

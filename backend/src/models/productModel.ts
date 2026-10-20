@@ -5,40 +5,23 @@ import db from "../config/db";
 export const getAllProducts = async () => {
 
   const [productRows] = await db.query(`
-    SELECT
-      p.id,
-      p.category_id,
-      p.title,
-      p.slug,
-      p.description,
-      p.price,
-      p.stock,
-      p.created_at,
-      p.updated_at,
+    SELECT p.id, p.category_id, p.title, p.slug, p.description, p.price, p.stock,
+      p.is_mother_child_matching AS isMotherChildMatching, p.created_at, p.updated_at,
       c.name AS category,
       c.main_category AS mainCategory
     FROM products p
-    JOIN categories c
-      ON p.category_id = c.id
+    JOIN categories c ON p.category_id = c.id
     ORDER BY p.created_at DESC
   `);
 
 
      const [imageRows] = await db.query(`
-    SELECT
-      product_id,
-      image_url,
-      sort_order
-    FROM product_images
+    SELECT product_id,  image_url, sort_order  FROM product_images
     ORDER BY sort_order ASC
   `);
 
     const [colorRows] = await db.query(`
-    SELECT
-      product_id,
-      color_name,
-      color_code
-    FROM product_colors
+    SELECT product_id, color_name, color_code FROM product_colors
   `);
 
 
@@ -50,10 +33,8 @@ export const getAllProducts = async () => {
 
     const colors = (colorRows as any[])
     .filter((color)=> color.product_id === product.id)
-    .map((color)=>({
-      name: color.color_name,
-      code: color.color_code
-    }));
+    .map((color)=>({ name: color.color_name,  code: color.color_code })
+        );
 
     return {
       ...product, images, colors
@@ -65,27 +46,24 @@ return products
 
 };
 
+export const getMotherChildMatchingProducts = async () => {
+  const products = await getAllProducts();
+  return products
+    .filter((product) => Boolean(product.isMotherChildMatching))
+    .map(({ mainCategory: _mainCategory, ...product }) => product);
+};
+
 export const getTopSellingProducts = async (mainCategory: "women" | "kids") => {
   const [productRows] = await db.query(
     `
-    SELECT
-      p.id,
-      p.category_id,
-      p.title,
-      p.slug,
-      p.description,
-      p.price,
-      p.stock,
-      p.created_at,
-      p.updated_at,
+    SELECT p.id, p.category_id, p.title, p.slug, p.description, p.price, p.stock, p.created_at, p.updated_at,
       c.name AS category,
       c.main_category AS mainCategory,
       sales.sales_count AS salesCount
     FROM products p
     JOIN categories c ON c.id = p.category_id
     JOIN (
-      SELECT product_id, SUM(quantity_sold) AS sales_count
-      FROM product_sales
+      SELECT product_id, SUM(quantity_sold) AS sales_count FROM product_sales
       GROUP BY product_id
     ) sales ON sales.product_id = p.id
     WHERE c.main_category = ?
@@ -100,16 +78,12 @@ export const getTopSellingProducts = async (mainCategory: "women" | "kids") => {
   const productIds = products.map((product) => product.id);
   const [imageRows, colorRows] = await Promise.all([
     db.query(
-      `SELECT product_id, image_url, sort_order
-       FROM product_images
-       WHERE product_id IN (?)
+      `SELECT product_id, image_url, sort_order FROM product_images WHERE product_id IN (?)
        ORDER BY sort_order ASC`,
       [productIds],
     ),
     db.query(
-      `SELECT product_id, color_name, color_code
-       FROM product_colors
-       WHERE product_id IN (?)`,
+      `SELECT product_id, color_name, color_code FROM product_colors WHERE product_id IN (?)`,
       [productIds],
     ),
   ]);
@@ -150,28 +124,14 @@ export const recordCompletedProductSale = async (
 export const getProductById = async (id: number) => {
   const [productRows] = await db.query(
     `
-    SELECT
-      p.id,
-      p.category_id,
-      p.title,
-      p.slug,
-      p.description,
-      p.video_url,
-      p.fabric_information,
-      p.care_instructions,
-      p.delivery_information,
-      p.price,
-      p.stock,
-      p.supports_custom_measurement,
-      p.supports_kids_matching,
-      p.measurement_profile_id,
-      p.created_at,
-      p.updated_at,
+    SELECT p.id, p.category_id, p.title, p.slug, p.description, p.video_url, p.fabric_information, p.care_instructions,
+           p.delivery_information, p.price, p.stock, p.supports_custom_measurement, p.supports_kids_matching,
+           p.measurement_profile_id,
+           p.created_at, p.updated_at,
       c.name AS category,
       c.main_category AS mainCategory
     FROM products p
-    JOIN categories c
-      ON p.category_id = c.id
+    JOIN categories c ON p.category_id = c.id
     WHERE p.id = ?
     `,
     [id]
@@ -187,11 +147,7 @@ export const getProductById = async (id: number) => {
 
   const [imageRows] = await db.query(
     `
-    SELECT
-      image_url,
-      sort_order
-    FROM product_images
-    WHERE product_id = ?
+    SELECT image_url, sort_order FROM product_images WHERE product_id = ?
     ORDER BY sort_order ASC
     `,
     [id]
@@ -204,24 +160,10 @@ export const getProductBySlug = async (slug: string) => {
   const [productRows] = await db.query(
     `
     SELECT
-      p.id,
-      p.category_id,
-      p.title,
-      p.slug,
-      p.description,
-      p.video_url,
-      p.fabric_information,
-      p.care_instructions,
-      p.delivery_information,
-      p.price,
-      p.stock,
-      p.supports_custom_measurement,
-      p.supports_kids_matching,
-      p.measurement_profile_id,
-      p.created_at,
-      p.updated_at,
-      c.name AS category,
-      c.main_category AS mainCategory
+      p.id, p.category_id, p.title, p.slug, p.description, p.video_url, p.fabric_information, p.care_instructions,
+      p.delivery_information, p.price, p.stock, p.supports_custom_measurement, p.supports_kids_matching, p.measurement_profile_id, 
+      p.created_at, p.updated_at,
+      c.name AS category, c.main_category AS mainCategory
     FROM products p
     JOIN categories c
       ON p.category_id = c.id
@@ -236,9 +178,7 @@ export const getProductBySlug = async (slug: string) => {
   const product = products[0];
   const [imageRows] = await db.query(
     `
-    SELECT image_url, sort_order
-    FROM product_images
-    WHERE product_id = ?
+    SELECT image_url, sort_order FROM product_images WHERE product_id = ?
     ORDER BY sort_order ASC
     `,
     [product.id]
@@ -261,7 +201,9 @@ async function getProductDetailRelations(product: any, imageRows: any[]) {
     db.query("SELECT color_name, color_code FROM product_colors WHERE product_id = ?", [productId]),
     db.query("SELECT fabric_name FROM product_fabrics WHERE product_id = ? ORDER BY sort_order, id", [productId]),
     db.query("SELECT size_label, size_group FROM product_sizes WHERE product_id = ? ORDER BY sort_order, id", [productId]),
-    db.query(`SELECT sale_price FROM flash_sales WHERE product_id = ? AND start_time <= NOW() AND end_time >= NOW() ORDER BY end_time ASC LIMIT 1`, [productId]),
+    db.query(`SELECT sale_price FROM flash_sales WHERE product_id = ? AND start_time <= NOW() AND end_time >= NOW() ORDER BY end_time 
+              ASC LIMIT 1`,
+       [productId]),
   ]);
 
   const profileId = product.measurement_profile_id as number | null;
@@ -326,10 +268,8 @@ export const getProductsByCategories = async (slug: string)=>{
   const [productRows] = await db.query(
     `SELECT p.id, p.title, p.slug, p.description, p.price, p.stock, 
             p.created_at, p.updated_at,
-      c.name AS category,
-      c.main_category AS mainCategory
-      FROM products p
-      JOIN categories c
+      c.name AS category, c.main_category AS mainCategory
+      FROM products p JOIN categories c
       ON p.category_id = c.id 
       WHERE c.slug = ?
       ORDER BY p.created_at DESC
@@ -341,12 +281,7 @@ export const getProductsByCategories = async (slug: string)=>{
   if (products.length === 0) return [];
 
   const [imageRows] = await db.query(`
-    SELECT
-      product_id,
-      image_url,
-      sort_order
-    FROM product_images
-    WHERE product_id IN (?)
+    SELECT product_id, image_url, sort_order FROM product_images WHERE product_id IN (?)
     ORDER BY sort_order ASC
   `, [products.map((product) => product.id)]);
 
@@ -363,45 +298,25 @@ export const getProductsByCategories = async (slug: string)=>{
 // get flash sale product .............
 export const getFlashSaleProducts = async () => {
   const [productRows] = await db.query(`
-    SELECT
-      p.id,
-      p.title,
-      p.slug,
-      p.description,
-      p.price AS original_price,
-      p.stock,
-      c.name AS category,
-      c.main_category AS mainCategory,
-
-      fs.sale_price,
-      fs.start_time,
-      fs.end_time,
-
+    SELECT p.id, p.title, p.slug, p.description, p.price AS original_price, p.stock, c.name AS category, c.main_category AS mainCategory,
+          fs.sale_price, fs.start_time, fs.end_time,
       ROUND(
         ((p.price - fs.sale_price) / p.price) * 100
       ) AS discount_percentage
 
     FROM flash_sales fs
 
-    JOIN products p
-      ON fs.product_id = p.id
+    JOIN products p  ON fs.product_id = p.id
 
-    JOIN categories c
-      ON p.category_id = c.id
+    JOIN categories c  ON p.category_id = c.id
 
-    WHERE
-      fs.start_time <= NOW()
-      AND fs.end_time >= NOW()
+    WHERE fs.start_time <= NOW()  AND fs.end_time >= NOW()
 
     ORDER BY fs.end_time ASC
   `);
 
   const [imageRows] = await db.query(`
-    SELECT
-      product_id,
-      image_url,
-      sort_order
-    FROM product_images
+    SELECT  product_id,  image_url, sort_order  FROM product_images
     ORDER BY sort_order ASC
   `);
 
@@ -425,38 +340,18 @@ export const getFlashSaleProducts = async () => {
 // get new Arrival product...
 export const getNewArrivalProducts = async () => {
   const [productRows] = await db.query(`
-    SELECT
-      p.id,
-      p.title,
-      p.slug,
-      p.description,
-      p.price,
-      p.stock,
-      p.created_at,
-      c.name AS category,
-      c.main_category AS mainCategory
-
-    FROM products p
-
-    JOIN categories c
-      ON p.category_id = c.id
-
+    SELECT p.id, p.title, p.slug, p.description, p.price, p.stock, p.created_at, c.name AS category, c.main_category AS mainCategory
+    FROM products p JOIN categories c  ON p.category_id = c.id
     ORDER BY p.created_at DESC
 
     LIMIT 12
   `);
 
   const [imageRows] = await db.query(`
-    SELECT
-      product_id,
-      image_url,
-      sort_order
-    FROM product_images
-    ORDER BY sort_order ASC
+    SELECT product_id, image_url, sort_order FROM product_images ORDER BY sort_order ASC
   `);
   const [colorRows]= await db.query(`
-    SELECT product_id, color_name, color_code
-    FROM product_colors
+    SELECT product_id, color_name, color_code FROM product_colors
     `)
 
   const products = (productRows as any[]).map((product) => {
@@ -468,14 +363,11 @@ export const getNewArrivalProducts = async () => {
 
     const colors = (colorRows as any[])
     .filter((color)=> color.product_id === product.id)
-    .map((color)=>({
-      name: color.color_name,
-      code: color.color_code
-    }))
+    .map((color)=>({ name: color.color_name, code: color.color_code })
+        )
 
     return {
-      ...product,
-      images, colors
+      ...product, images, colors
     };
   });
 
