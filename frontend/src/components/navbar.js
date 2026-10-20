@@ -20,7 +20,7 @@ export const navigationItems = [
   { label: "Home", href: "/" },
   { label: "Women", href: "/shop?collection=women" },
   { label: "Kids", href: "/shop?collection=kids" },
-  { label: "Mom & Mini", href: "/mom-and-mini" },
+  { label: "Mom & Kids", href: "/shop?collection=mother-child-matching" },
   { label: "Custom Collection", href: "/custom-collection" },
   { label: "New Arrivals", href: "/shop?collection=new-arrivals" },
   { label: "Best Sellers", href: "/shop?collection=best-sellers" },
@@ -237,29 +237,41 @@ export default function Navbar() {
 
   useEffect(() => {
     let previousScrollY = window.scrollY;
+    let scrollFrame = 0;
 
+    // Use directional thresholds and one animation-frame update to keep the sticky menu from jittering.
     const handleScroll = () => {
-      const currentScrollY = window.scrollY;
+      if (scrollFrame) return;
 
-      if (currentScrollY < 12 || currentScrollY < previousScrollY) {
-        setShowNavigation(true);
-      } else if (currentScrollY > previousScrollY + 5) {
-        setShowNavigation(false);
-      }
+      scrollFrame = window.requestAnimationFrame(() => {
+        scrollFrame = 0;
+        const currentScrollY = window.scrollY;
+        const scrollDelta = currentScrollY - previousScrollY;
 
-      previousScrollY = currentScrollY;
+        if (currentScrollY < 12) {
+          setShowNavigation(true);
+          previousScrollY = currentScrollY;
+        } else if (scrollDelta > 10) {
+          setShowNavigation(false);
+          previousScrollY = currentScrollY;
+        } else if (scrollDelta < -10) {
+          setShowNavigation(true);
+          previousScrollY = currentScrollY;
+        }
+      });
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
+      if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
     };
   }, []);
 
   return (
     <>
     <header className="sticky top-0 z-50 border-b border-plum/10 bg-cream/95 text-plum shadow-[0_8px_30px_rgb(74_24_48_/_0.06)] backdrop-blur-md">
-      <div className="mx-auto flex h-[4.75rem] max-w-[98rem] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-6">
+      <div className="mx-auto flex h-[4.75rem] max-w-[93.5rem] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-6">
         <button
           aria-expanded={isMenuOpen}
           aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -442,7 +454,11 @@ export default function Navbar() {
           aria-label="Main navigation"
           className="mx-auto flex min-h-14 max-w-[92rem] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-3 xl:gap-x-6 xl:px-6"
         >
-          {[...navigationItems, ...(userRole === "admin" || userRole === "manager" ? [{ label: "Review Orders", href: "/profile/adminProfile" }] : [])].map((item) => (
+          {[...navigationItems, ...(userRole === "admin" || userRole === "manager" ? [
+            { label: "Review Orders", href: "/profile/adminProfile" },
+            { label: "Edit How It Works", href: "/profile/adminProfile/how-it-works" },
+            { label: "Edit Size Guide", href: "/profile/adminProfile/size-guide" },
+          ] : [])].map((item) => (
             <a
               aria-current={isNavigationItemActive(item, pathname, activeCollection) ? "page" : undefined}
               className={`relative whitespace-nowrap rounded-md px-2 py-1 text-xs font-bold tracking-wide transition after:absolute after:inset-x-2 after:-bottom-1 after:h-0.5 after:origin-left after:bg-rose-gold after:transition-transform ${
@@ -493,7 +509,11 @@ export default function Navbar() {
             </button>
           </div>
           <nav aria-label="Mobile main navigation" className="mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto">
-            {[...navigationItems, ...(userRole === "admin" || userRole === "manager" ? [{ label: "Review Orders", href: "/profile/adminProfile" }] : [])].map((item) => (
+            {[...navigationItems, ...(userRole === "admin" || userRole === "manager" ? [
+              { label: "Review Orders", href: "/profile/adminProfile" },
+              { label: "Edit How It Works", href: "/profile/adminProfile/how-it-works" },
+              { label: "Edit Size Guide", href: "/profile/adminProfile/size-guide" },
+            ] : [])].map((item) => (
               <a
                 aria-current={isNavigationItemActive(item, pathname, activeCollection) ? "page" : undefined}
                 className={`border-b border-plum/10 py-3 pl-3 text-sm font-semibold transition ${

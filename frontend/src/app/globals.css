@@ -20,11 +20,44 @@
 
 html {
   background: var(--sela-cream);
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  scrollbar-color: var(--sela-rose-gold) var(--sela-cream);
+  scrollbar-width: thin;
 }
 
 body {
   background: var(--sela-cream);
   color: var(--sela-plum);
+}
+
+html::-webkit-scrollbar {
+  width: 0.65rem;
+}
+
+html::-webkit-scrollbar-track {
+  background: var(--sela-cream);
+}
+
+html::-webkit-scrollbar-thumb {
+  border: 2px solid var(--sela-cream);
+  border-radius: 9999px;
+  background: var(--sela-rose-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .hero-slider .swiper-pagination-bullet {

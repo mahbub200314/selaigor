@@ -111,7 +111,7 @@ export default function ProductCard({
 
           <div className="absolute inset-x-0 top-full z-10 border-b border-plum/10 bg-cream py-4 transition-colors duration-300 group-hover:bg-white">
             <div className="flex items-end justify-between gap-2 sm:gap-3">
-              <h3 className="min-w-0 flex-1 line-clamp-2 text-base font-semibold leading-snug text-plum transition-colors group-hover:text-burgundy sm:text-lg">
+              <h3 className="min-w-0 flex-1 truncate text-base font-semibold leading-snug text-plum transition-colors group-hover:text-burgundy sm:text-lg">
                 {title}
               </h3>
 
