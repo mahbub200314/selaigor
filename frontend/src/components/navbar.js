@@ -181,6 +181,7 @@ export default function Navbar() {
     syncStorefrontCounts();
     window.addEventListener("auth:changed", syncAuthState);
     window.addEventListener("auth:changed", syncStorefrontCounts);
+    window.addEventListener("auth:logged-out", syncAuthState);
     window.addEventListener("auth:logged-out", syncStorefrontCounts);
     window.addEventListener("storage", syncAuthState);
     window.addEventListener("storefront:changed", syncStorefrontCounts);
@@ -189,6 +190,7 @@ export default function Navbar() {
     return () => {
       window.removeEventListener("auth:changed", syncAuthState);
       window.removeEventListener("auth:changed", syncStorefrontCounts);
+      window.removeEventListener("auth:logged-out", syncAuthState);
       window.removeEventListener("auth:logged-out", syncStorefrontCounts);
       window.removeEventListener("storage", syncAuthState);
       window.removeEventListener("storefront:changed", syncStorefrontCounts);
