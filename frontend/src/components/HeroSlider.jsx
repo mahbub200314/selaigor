@@ -66,13 +66,16 @@ export default function HeroSlider({ slides }) {
         onSwiper={setSwiperInstance}
         onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
       >
-        {slides.map((slide) => (
+        {slides.map((slide, index) => (
           <SwiperSlide key={slide.id}>
             <article className="relative flex h-[80vh] min-h-[520px] items-center overflow-hidden bg-plum sm:h-[85vh] lg:h-[90vh]">
               {slide.image && (
                 <img
                   alt={slide.title}
                   className="absolute inset-0 h-full w-full object-cover"
+                  decoding="async"
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  loading={index === 0 ? "eager" : "lazy"}
                   src={slide.image}
                 />
               )}

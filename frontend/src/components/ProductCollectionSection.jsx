@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Heading from "@/components/heading";
 import ProductCard from "@/components/prductCard";
+import HomeSectionError from "@/components/HomeSectionError";
 
 export default function ProductCollectionSection({
   products,
@@ -10,6 +11,7 @@ export default function ProductCollectionSection({
   highlight,
   description,
   visibleLimit = 8,
+  loadError = false,
 }) {
   const visibleProducts = products.slice(0, visibleLimit);
 
@@ -22,7 +24,9 @@ export default function ProductCollectionSection({
         description={description}
       />
 
-      {visibleProducts.length === 0 ? (
+      {loadError ? (
+        <HomeSectionError message="Products could not be loaded right now." />
+      ) : visibleProducts.length === 0 ? (
         <p className="py-10 text-center text-sm text-plum/70">
           No products are available right now.
         </p>

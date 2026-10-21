@@ -29,6 +29,8 @@ export default function CategorySlider({ categories }) {
                   <img
                     alt={category.name}
                     className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                    decoding="async"
+                    loading="lazy"
                     src={category.image}
                   />
                 ) : null}

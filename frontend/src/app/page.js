@@ -13,19 +13,21 @@ import HowItWorksPreview from "./home/howItWorks/page";
 
 export default function Home() {
   return (
-    <div >
-      <Suspense fallback={<div className="min-h-[420px] bg-slate-950 lg:min-h-[560px]" />}>
+    <div>
+      <Suspense fallback={<div className="min-h-[420px] bg-plum lg:min-h-[560px]" />}>
         <Hero />
-        <CategoriesPage/>
-        <NewArrivals/>
-        <WomenCollection/>
-        <WomenProducts/>
-        {/* <FlashSale/> */}
-        <KidsCollection/>
-        <KidsProducts/>
-        <MotherChildMatching/>
-        <HowItWorksPreview/>
-        {/* <AllProducts/> */}
+      </Suspense>
+      <CategoriesPage />
+      <NewArrivals />
+      <WomenCollection />
+      <WomenProducts />
+      <KidsCollection />
+      <KidsProducts />
+      <Suspense fallback={<div className="min-h-[50vh] bg-cream" />}>
+        <MotherChildMatching />
+      </Suspense>
+      <Suspense fallback={<div className="min-h-[50vh] bg-beige/35" />}>
+        <HowItWorksPreview />
       </Suspense>
     </div>
   );

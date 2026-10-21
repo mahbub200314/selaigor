@@ -3,7 +3,8 @@ import api from "@/lib/axios";
 import ProductCollectionSection from "@/components/ProductCollectionSection";
 
 async function WomenProductsContent() {
-  let products;
+  let products = [];
+  let loadError = false;
 
   try {
     const response = await api.get("/products");
@@ -27,7 +28,7 @@ async function WomenProductsContent() {
       }));
   } catch (error) {
     console.error("Unable to fetch women's products:", error);
-    throw error;
+    loadError = true;
   }
 
   return (
@@ -37,6 +38,7 @@ async function WomenProductsContent() {
       eyebrow="CURATED FOR HER"
       highlight="Collection"
       products={products}
+      loadError={loadError}
       title="Women's"
     />
   );

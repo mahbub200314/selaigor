@@ -1,10 +1,12 @@
+import { Suspense } from "react";
 import api from "@/lib/axios";
 import ProductCollectionSection from "@/components/ProductCollectionSection";
 
 export const instant = false;
 
-export default async function MotherChildMatching() {
-  let products;
+async function MotherChildMatchingContent() {
+  let products = [];
+  let loadError = false;
 
   try {
     const response = await api.get("/products/mother-child-matching");
@@ -23,7 +25,7 @@ export default async function MotherChildMatching() {
     }));
   } catch (error) {
     console.error("Unable to fetch mother-child matching products:", error);
-    throw error;
+    loadError = true;
   }
 
   return (
@@ -33,8 +35,17 @@ export default async function MotherChildMatching() {
       eyebrow="MATCHING MOMENTS"
       highlight="Matching"
       products={products}
+      loadError={loadError}
       title="Mother & Child"
       visibleLimit={8}
     />
+  );
+}
+
+export default function MotherChildMatching() {
+  return (
+    <Suspense fallback={<div className="min-h-[50vh] bg-cream" />}>
+      <MotherChildMatchingContent />
+    </Suspense>
   );
 }

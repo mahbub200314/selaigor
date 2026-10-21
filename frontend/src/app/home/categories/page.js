@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import api from "@/lib/axios";
 import Heading from "@/components/heading";
 import CategorySlider from "@/components/CategorySlider";
+import HomeSectionError from "@/components/HomeSectionError";
 
 const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "";
 
@@ -12,25 +13,27 @@ function toImageUrl(imagePath) {
 }
 
 async function CategoriesContent() {
-  let categories;
+  let categories = [];
+  let loadError = false;
 
   try {
     const response = await api.get("/categories");
-    categories = response.data.data;
+    categories = response.data?.data;
+    if (!Array.isArray(categories)) {
+      throw new Error("Unexpected categories response");
+    }
   } catch (error) {
     console.error("Unable to fetch categories:", error);
-    throw error;
+    loadError = true;
   }
 
-  const categoryItems = (Array.isArray(categories) ? categories : []).map(
-    (category, index) => ({
-      id: category.id ?? category._id ?? index,
-      name: category.name ?? "Category",
-      slug: category.slug ?? "",
-      mainCategory: category.mainCategory ?? "women",
-      image: toImageUrl(category.image),
-    }),
-  );
+  const categoryItems = categories.map((category, index) => ({
+    id: category.id ?? category._id ?? index,
+    name: category.name ?? "Category",
+    slug: category.slug ?? "",
+    mainCategory: category.mainCategory ?? "women",
+    image: toImageUrl(category.image),
+  }));
 
   return (
     <div className="py-4 pt-8">
@@ -43,7 +46,11 @@ async function CategoriesContent() {
         />
       </header>
       <main>
-        <CategorySlider categories={categoryItems} />
+        {loadError ? (
+          <HomeSectionError message="Categories could not be loaded right now." />
+        ) : (
+          <CategorySlider categories={categoryItems} />
+        )}
       </main>
     </div>
   );

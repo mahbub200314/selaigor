@@ -2,13 +2,19 @@ import { Suspense } from "react";
 import api from "@/lib/axios";
 import Heading from "@/components/heading";
 import NewArrivalsProducts from "@/components/NewArrivalsProducts";
+import HomeSectionError from "@/components/HomeSectionError";
 
 async function NewArrivalsContent() {
-    let newArrivals;
+  let newArrivals = [];
+  let loadError = false;
 
   try {
     const response = await api.get("/products/new-arrivals");
-    newArrivals = response.data.data.map((product) => ({
+    const products = response.data?.data;
+    if (!Array.isArray(products)) {
+      throw new Error("Unexpected new arrivals response");
+    }
+    newArrivals = products.map((product) => ({
       slug: product.slug,
       title: product.title,
       image: product.images?.[0] ?? product.image ?? null,
@@ -19,7 +25,7 @@ async function NewArrivalsContent() {
     }));
   } catch (error) {
     console.error("Unable to fetch new arrivals:", error);
-    throw error;
+    loadError = true;
   }
 
   return (
@@ -31,7 +37,9 @@ async function NewArrivalsContent() {
         description="Explore the latest additions to our collection."
       />
 
-      {newArrivals.length === 0 ? (
+      {loadError ? (
+        <HomeSectionError message="New arrivals could not be loaded right now." />
+      ) : newArrivals.length === 0 ? (
         <p className="py-10 text-center text-sm text-plum/70">
           No new arrivals are available right now.
         </p>
