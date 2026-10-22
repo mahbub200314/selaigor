@@ -12,9 +12,8 @@ import MotherChildMatching from "./home/motherChildMatching/page";
 import HowItWorksPreview from "./home/howItWorks/page";
 import api from "@/lib/axios";
 import { getHeroSlides } from "@/components/Hero";
+import { connection } from "next/server";
 
-// Homepage data is requested at runtime so the deliberate serial loading can run per visit.
-export const dynamic = "force-dynamic";
 
 async function getItems(path) {
   try {
@@ -52,7 +51,9 @@ async function getHomeData() {
   return { heroSlides, categories, newArrivals, products, matchingProducts, howItWorks };
 }
 
-export default async function Home() {
+async function HomeContent() {
+  // This is the Cache Components-compatible way to run this data loading per request.
+  await connection();
   const homeData = await getHomeData();
 
   return (
@@ -60,18 +61,30 @@ export default async function Home() {
       <Suspense fallback={<div className="min-h-[420px] bg-plum lg:min-h-[560px]" />}>
         <Hero initialSlides={homeData.heroSlides} />
       </Suspense>
+
+
       <CategoriesPage initialCategories={homeData.categories} />
       <NewArrivals initialProducts={homeData.newArrivals} />
       <WomenCollection />
       <WomenProducts initialProducts={homeData.products} />
       <KidsCollection />
       <KidsProducts initialProducts={homeData.products} />
+      
       <Suspense fallback={<div className="min-h-[50vh] bg-cream" />}>
         <MotherChildMatching initialProducts={homeData.matchingProducts} />
       </Suspense>
+
       <Suspense fallback={<div className="min-h-[50vh] bg-beige/35" />}>
         <HowItWorksPreview initialContent={homeData.howItWorks} />
       </Suspense>
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-cream" />}>
+      <HomeContent />
+    </Suspense>
   );
 }
