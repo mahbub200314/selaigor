@@ -5,20 +5,21 @@ import HomeSectionError from "@/components/HomeSectionError";
 
 export const instant = false;
 
-async function HowItWorksPreviewContent() {
-  let content;
-  let loadError = false;
+async function HowItWorksPreviewContent({ initialContent } = {}) {
+  let content = initialContent;
+  let loadError = initialContent === null;
 
-  try {
-    const response = await api.get("/how-it-works");
-    content = response.data?.data;
-
-    if (!content || !Array.isArray(content.steps)) {
-      throw new Error("Unexpected How It Works response");
+  if (initialContent === undefined) {
+    try {
+      const response = await api.get("/how-it-works");
+      content = response.data?.data;
+      if (!content || !Array.isArray(content.steps)) {
+        throw new Error("Unexpected How It Works response");
+      }
+    } catch (error) {
+      console.error("Unable to fetch How It Works content:", error);
+      loadError = true;
     }
-  } catch (error) {
-    console.error("Unable to fetch How It Works content:", error);
-    loadError = true;
   }
 
   if (loadError) {
@@ -32,10 +33,10 @@ async function HowItWorksPreviewContent() {
   return <HowItWorksSection compact content={content} />;
 }
 
-export default function HowItWorksPreview() {
+export default function HowItWorksPreview({ initialContent } = {}) {
   return (
     <Suspense fallback={<div className="min-h-[50vh] bg-beige/35" />}>
-      <HowItWorksPreviewContent />
+      <HowItWorksPreviewContent initialContent={initialContent} />
     </Suspense>
   );
 }

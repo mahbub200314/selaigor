@@ -12,19 +12,21 @@ function toImageUrl(imagePath) {
   return `${backendUrl.replace(/\/$/, "")}/${imagePath.replace(/^\//, "")}`;
 }
 
-async function CategoriesContent() {
-  let categories = [];
-  let loadError = false;
+async function CategoriesContent({ initialCategories } = {}) {
+  let categories = initialCategories ?? [];
+  let loadError = initialCategories === null;
 
-  try {
-    const response = await api.get("/categories");
-    categories = response.data?.data;
-    if (!Array.isArray(categories)) {
-      throw new Error("Unexpected categories response");
+  if (initialCategories === undefined) {
+    try {
+      const response = await api.get("/categories");
+      categories = response.data?.data;
+      if (!Array.isArray(categories)) {
+        throw new Error("Unexpected categories response");
+      }
+    } catch (error) {
+      console.error("Unable to fetch categories:", error);
+      loadError = true;
     }
-  } catch (error) {
-    console.error("Unable to fetch categories:", error);
-    loadError = true;
   }
 
   const categoryItems = categories.map((category, index) => ({
@@ -56,7 +58,7 @@ async function CategoriesContent() {
   );
 }
 
-export default function CategoriesPage() {
+export default function CategoriesPage({ initialCategories } = {}) {
   return (
     <Suspense
       fallback={
@@ -65,7 +67,7 @@ export default function CategoriesPage() {
         </div>
       }
     >
-      <CategoriesContent />
+      <CategoriesContent initialCategories={initialCategories} />
     </Suspense>
   );
 }

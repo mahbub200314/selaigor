@@ -9,7 +9,7 @@ function toImageUrl(imagePath) {
   return `${backendUrl.replace(/\/$/, "")}/${imagePath.replace(/^\//, "")}`;
 }
 
-async function getHeroSlides() {
+export async function getHeroSlides() {
   try {
     const response = await api.get("/hero");
     const items = Array.isArray(response.data)
@@ -31,8 +31,8 @@ async function getHeroSlides() {
   }
 }
 
-export default async function Hero() {
-  const slides = await getHeroSlides();
+export default async function Hero({ initialSlides } = {}) {
+  const slides = initialSlides ?? await getHeroSlides();
 
   return <HeroSlider slides={slides} />;
 }

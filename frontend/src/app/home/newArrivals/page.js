@@ -4,17 +4,25 @@ import Heading from "@/components/heading";
 import NewArrivalsProducts from "@/components/NewArrivalsProducts";
 import HomeSectionError from "@/components/HomeSectionError";
 
-async function NewArrivalsContent() {
-  let newArrivals = [];
-  let loadError = false;
+async function NewArrivalsContent({ initialProducts } = {}) {
+  let newArrivals = initialProducts ?? [];
+  let loadError = initialProducts === null;
 
-  try {
-    const response = await api.get("/products/new-arrivals");
-    const products = response.data?.data;
-    if (!Array.isArray(products)) {
-      throw new Error("Unexpected new arrivals response");
+  if (initialProducts === undefined) {
+    try {
+      const response = await api.get("/products/new-arrivals");
+      const products = response.data?.data;
+      if (!Array.isArray(products)) {
+        throw new Error("Unexpected new arrivals response");
+      }
+      newArrivals = products;
+    } catch (error) {
+      console.error("Unable to fetch new arrivals:", error);
+      loadError = true;
     }
-    newArrivals = products.map((product) => ({
+  }
+
+  newArrivals = newArrivals.map((product) => ({
       slug: product.slug,
       title: product.title,
       image: product.images?.[0] ?? product.image ?? null,
@@ -22,11 +30,7 @@ async function NewArrivalsContent() {
       discountPrice: product.discount_price ?? product.discountPrice ?? null,
       mainCategory: product.mainCategory,
       isNew: true,
-    }));
-  } catch (error) {
-    console.error("Unable to fetch new arrivals:", error);
-    loadError = true;
-  }
+  }));
 
   return (
     <section className="bg-cream px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
@@ -52,7 +56,7 @@ async function NewArrivalsContent() {
   );
 }
 
-export default function NewArrivals() {
+export default function NewArrivals({ initialProducts } = {}) {
   return (
     <Suspense
       fallback={
@@ -61,7 +65,7 @@ export default function NewArrivals() {
         </div>
       }
     >
-      <NewArrivalsContent />
+      <NewArrivalsContent initialProducts={initialProducts} />
     </Suspense>
   );
 }

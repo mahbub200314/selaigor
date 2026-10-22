@@ -2,19 +2,22 @@ import { Suspense } from "react";
 import api from "@/lib/axios";
 import ProductCollectionSection from "@/components/ProductCollectionSection";
 
-async function KidsProductsContent() {
-  let products = [];
-  let loadError = false;
+async function KidsProductsContent({ initialProducts } = {}) {
+  let products = initialProducts ?? [];
+  let loadError = initialProducts === null;
 
-  try {
-    const response = await api.get("/products");
-    const items = response.data?.data;
-
-    if (!Array.isArray(items)) {
-      throw new Error("Unexpected products response");
+  if (initialProducts === undefined) {
+    try {
+      const response = await api.get("/products");
+      products = response.data?.data;
+      if (!Array.isArray(products)) throw new Error("Unexpected products response");
+    } catch (error) {
+      console.error("Unable to fetch kids' products:", error);
+      loadError = true;
     }
+  }
 
-    products = items
+  products = products
       .filter((product) => product.mainCategory === "kids")
       .map((product) => ({
         slug: product.slug,
@@ -22,11 +25,7 @@ async function KidsProductsContent() {
         image: product.images?.[0] ?? product.image ?? null,
         price: product.price,
         discountPrice: product.discount_price ?? product.discountPrice ?? null,
-      }));
-  } catch (error) {
-    console.error("Unable to fetch kids' products:", error);
-    loadError = true;
-  }
+    }));
 
   return (
     <ProductCollectionSection
@@ -41,7 +40,7 @@ async function KidsProductsContent() {
   );
 }
 
-export default function KidsProducts() {
+export default function KidsProducts({ initialProducts } = {}) {
   return (
     <Suspense
       fallback={
@@ -50,7 +49,7 @@ export default function KidsProducts() {
         </div>
       }
     >
-      <KidsProductsContent />
+      <KidsProductsContent initialProducts={initialProducts} />
     </Suspense>
   );
 }

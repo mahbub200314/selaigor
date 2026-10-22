@@ -2,19 +2,22 @@ import { Suspense } from "react";
 import api from "@/lib/axios";
 import ProductCollectionSection from "@/components/ProductCollectionSection";
 
-async function WomenProductsContent() {
-  let products = [];
-  let loadError = false;
+async function WomenProductsContent({ initialProducts } = {}) {
+  let products = initialProducts ?? [];
+  let loadError = initialProducts === null;
 
-  try {
-    const response = await api.get("/products");
-    const items = response.data?.data;
-
-    if (!Array.isArray(items)) {
-      throw new Error("Unexpected products response");
+  if (initialProducts === undefined) {
+    try {
+      const response = await api.get("/products");
+      products = response.data?.data;
+      if (!Array.isArray(products)) throw new Error("Unexpected products response");
+    } catch (error) {
+      console.error("Unable to fetch women's products:", error);
+      loadError = true;
     }
+  }
 
-    products = items
+  products = products
       .filter(
         (product) =>
           product.mainCategory === "women" && !product.isMotherChildMatching,
@@ -25,11 +28,7 @@ async function WomenProductsContent() {
         image: product.images?.[0] ?? product.image ?? null,
         price: product.price,
         discountPrice: product.discount_price ?? product.discountPrice ?? null,
-      }));
-  } catch (error) {
-    console.error("Unable to fetch women's products:", error);
-    loadError = true;
-  }
+    }));
 
   return (
     <ProductCollectionSection
@@ -44,7 +43,7 @@ async function WomenProductsContent() {
   );
 }
 
-export default function WomenProducts() {
+export default function WomenProducts({ initialProducts } = {}) {
   return (
     <Suspense
       fallback={
@@ -53,7 +52,7 @@ export default function WomenProducts() {
         </div>
       }
     >
-      <WomenProductsContent />
+      <WomenProductsContent initialProducts={initialProducts} />
     </Suspense>
   );
 }

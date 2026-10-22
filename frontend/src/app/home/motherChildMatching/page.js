@@ -4,29 +4,30 @@ import ProductCollectionSection from "@/components/ProductCollectionSection";
 
 export const instant = false;
 
-async function MotherChildMatchingContent() {
-  let products = [];
-  let loadError = false;
+async function MotherChildMatchingContent({ initialProducts } = {}) {
+  let products = initialProducts ?? [];
+  let loadError = initialProducts === null;
 
-  try {
-    const response = await api.get("/products/mother-child-matching");
-    const items = response.data?.data;
-
-    if (!Array.isArray(items)) {
-      throw new Error("Unexpected mother-child matching products response");
+  if (initialProducts === undefined) {
+    try {
+      const response = await api.get("/products/mother-child-matching");
+      products = response.data?.data;
+      if (!Array.isArray(products)) {
+        throw new Error("Unexpected mother-child matching products response");
+      }
+    } catch (error) {
+      console.error("Unable to fetch mother-child matching products:", error);
+      loadError = true;
     }
+  }
 
-    products = items.map((product) => ({
+  products = products.map((product) => ({
       slug: product.slug,
       title: product.title,
       image: product.images?.[0] ?? product.image ?? null,
       price: product.price,
       discountPrice: product.discount_price ?? product.discountPrice ?? null,
-    }));
-  } catch (error) {
-    console.error("Unable to fetch mother-child matching products:", error);
-    loadError = true;
-  }
+  }));
 
   return (
     <ProductCollectionSection
@@ -42,10 +43,10 @@ async function MotherChildMatchingContent() {
   );
 }
 
-export default function MotherChildMatching() {
+export default function MotherChildMatching({ initialProducts } = {}) {
   return (
     <Suspense fallback={<div className="min-h-[50vh] bg-cream" />}>
-      <MotherChildMatchingContent />
+      <MotherChildMatchingContent initialProducts={initialProducts} />
     </Suspense>
   );
 }
