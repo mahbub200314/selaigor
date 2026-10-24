@@ -2,11 +2,148 @@ import { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getAllProducts, getFlashSaleProducts,
+import { createProduct, deleteProduct, getAllProducts, getFlashSaleProducts, getMeasurementProfiles,
    getMotherChildMatchingProducts, getNewArrivalProducts, getProductById, getProductBySlug,
-   getProductsByCategories, getTopSellingProducts }
+   getProductsByCategories, getTopSellingProducts, updateProduct, type ProductEditorInput }
     from "../models/productModel";
 import { createMeasurementSubmission } from "../models/measurementModel";
+
+function makeSlug(value: string): string {
+  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function parseProductEditorInput(body: unknown): ProductEditorInput | null {
+  const source = body as Record<string, unknown> | null;
+  if (!source || typeof source !== "object") return null;
+  const title = typeof source.title === "string" ? source.title.trim() : "";
+  const requestedSlug = typeof source.slug === "string" ? source.slug : title;
+  const slug = makeSlug(requestedSlug);
+  const categoryId = Number(source.categoryId);
+  const price = Number(source.price);
+  const stock = Number(source.stock);
+  const description = typeof source.description === "string" ? source.description.trim() || null : null;
+  const images = Array.isArray(source.images) ? source.images.filter((value): value is string => typeof value === "string" && /^https?:\/\/\S+|^\/\S+/.test(value) && value.length <= 1000).map((value) => value.trim()) : [];
+  const colors = Array.isArray(source.colors) ? source.colors.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const color = value as { name?: unknown; code?: unknown };
+    return typeof color.name === "string" && typeof color.code === "string" && color.name.trim() && color.name.length <= 100 && color.code.trim().length <= 20
+      ? [{ name: color.name.trim(), code: color.code.trim() }]
+      : [];
+  }) : [];
+  const standardSizes = Array.isArray(source.standardSizes) ? [...new Set(source.standardSizes.filter((value): value is string => typeof value === "string").map((value) => value.trim()).filter((value) => value.length > 0 && value.length <= 50))] : [];
+  const supportsCustomMeasurement = source.supportsCustomMeasurement === true;
+  const rawProfileId = source.measurementProfileId;
+  const measurementProfileId = rawProfileId === null || rawProfileId === "" || rawProfileId === undefined ? null : Number(rawProfileId);
+  if (!Number.isInteger(categoryId) || categoryId < 1 || title.length < 2 || title.length > 200 || !slug || slug.length > 200 || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0 || images.length > 10 || colors.length > 20 || standardSizes.length > 30 || (measurementProfileId !== null && (!Number.isInteger(measurementProfileId) || measurementProfileId < 1)) || (supportsCustomMeasurement && measurementProfileId === null)) return null;
+  return { categoryId, title, slug, description, price, stock, images, colors, standardSizes, supportsCustomMeasurement, measurementProfileId: supportsCustomMeasurement ? measurementProfileId : null };
+}
+
+export async function getMeasurementProfilesForAdmin(_req: Request, res: Response): Promise<void> {
+  try {
+    res.status(200).json({ success: true, data: await getMeasurementProfiles() });
+  } catch (error) {
+    console.error("Failed to load measurement profiles:", error);
+    res.status(500).json({ success: false, message: "Could not load measurement profiles." });
+  }
+}
+
+export async function uploadProductImagesForAdmin(req: Request, res: Response): Promise<void> {
+  const files = req.files;
+  if (!Array.isArray(files) || files.length === 0) {
+    res.status(400).json({ success: false, message: "Choose at least one JPG, PNG, or WebP image." });
+    return;
+  }
+
+  const images = files.map((file) => {
+    const isJpeg = file.mimetype === "image/jpeg"
+      && file.buffer[0] === 0xff
+      && file.buffer[1] === 0xd8
+      && file.buffer[2] === 0xff;
+    const isPng = file.mimetype === "image/png"
+      && file.buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const isWebp = file.mimetype === "image/webp"
+      && file.buffer.toString("ascii", 0, 4) === "RIFF"
+      && file.buffer.toString("ascii", 8, 12) === "WEBP";
+
+    if (!isJpeg && !isPng && !isWebp) return null;
+
+    const extension = isJpeg ? "jpg" : isPng ? "png" : "webp";
+    return { filename: `${randomUUID()}.${extension}`, buffer: file.buffer };
+  });
+
+  if (images.some((image) => image === null)) {
+    res.status(400).json({ success: false, message: "A selected file is not a valid JPG, PNG, or WebP image." });
+    return;
+  }
+
+  const uploadDirectory = path.join(__dirname, "../../public/uploads/products");
+  const savedPaths: string[] = [];
+
+  try {
+    await mkdir(uploadDirectory, { recursive: true });
+    for (const image of images) {
+      if (!image) continue;
+      await writeFile(path.join(uploadDirectory, image.filename), image.buffer, { flag: "wx" });
+      savedPaths.push(`/uploads/products/${image.filename}`);
+    }
+    res.status(201).json({ success: true, message: "Product images uploaded.", data: { images: savedPaths } });
+  } catch (error) {
+    console.error("Failed to store product images:", error);
+    res.status(500).json({ success: false, message: "Product images could not be saved. Please try again." });
+  }
+}
+
+export async function createProductForAdmin(req: Request, res: Response): Promise<void> {
+  const input = parseProductEditorInput(req.body);
+  if (!input) {
+    res.status(400).json({ success: false, message: "Invalid product data. Provide categoryId, title, price, stock and optional image URLs/colors." });
+    return;
+  }
+  try {
+    const id = await createProduct(input);
+    res.status(201).json({ success: true, message: "Product created.", data: { id } });
+  } catch (error) {
+    console.error("Failed to create product:", error);
+    res.status(409).json({ success: false, message: "Could not create product. The slug must be unique and category must exist." });
+  }
+}
+
+export async function updateProductForAdmin(req: Request, res: Response): Promise<void> {
+  const productId = Number(req.params.id);
+  const input = parseProductEditorInput(req.body);
+  if (!Number.isInteger(productId) || productId < 1 || !input) {
+    res.status(400).json({ success: false, message: "Invalid product ID or product data." });
+    return;
+  }
+  try {
+    if (!await updateProduct(productId, input)) {
+      res.status(404).json({ success: false, message: "Product not found." });
+      return;
+    }
+    res.status(200).json({ success: true, message: "Product updated." });
+  } catch (error) {
+    console.error("Failed to update product:", error);
+    res.status(409).json({ success: false, message: "Could not update product. The slug must be unique and category must exist." });
+  }
+}
+
+export async function deleteProductForAdmin(req: Request, res: Response): Promise<void> {
+  const productId = Number(req.params.id);
+  if (!Number.isInteger(productId) || productId < 1) {
+    res.status(400).json({ success: false, message: "Invalid product ID." });
+    return;
+  }
+  try {
+    if (!await deleteProduct(productId)) {
+      res.status(404).json({ success: false, message: "Product not found." });
+      return;
+    }
+    res.status(200).json({ success: true, message: "Product deleted." });
+  } catch (error) {
+    console.error("Failed to delete product:", error);
+    res.status(409).json({ success: false, message: "This product cannot be deleted because it is used by an order." });
+  }
+}
 
 export const uploadMeasurementReferencePhoto = async (
   req: Request,

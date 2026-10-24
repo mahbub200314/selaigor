@@ -8,6 +8,7 @@ import path from "node:path";
 import orderRoutes from "./routes/orderRoutes";
 import howItWorksRoutes from "./routes/howItWorksRoutes";
 import sizeGuideRoutes from "./routes/sizeGuideRoutes";
+import adminUserRoutes from "./routes/adminUserRoutes";
 const app = express();
 
 app.use(cors());
@@ -27,4 +28,5 @@ app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes)
 app.use('/api/how-it-works', howItWorksRoutes)
 app.use('/api/size-guide', sizeGuideRoutes)
+app.use('/api/admin', adminUserRoutes)
 export default app;

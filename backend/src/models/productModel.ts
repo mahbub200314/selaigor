@@ -1,4 +1,111 @@
 import db from "../config/db";
+import type { ResultSetHeader } from "mysql2/promise";
+
+export type ProductEditorInput = {
+  categoryId: number;
+  title: string;
+  slug: string;
+  description: string | null;
+  price: number;
+  stock: number;
+  images: string[];
+  colors: Array<{ name: string; code: string }>;
+  standardSizes: string[];
+  supportsCustomMeasurement: boolean;
+  measurementProfileId: number | null;
+};
+
+export async function createProduct(input: ProductEditorInput): Promise<number> {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.execute<ResultSetHeader>(
+      `INSERT INTO products (category_id, title, slug, description, price, stock, supports_custom_measurement, measurement_profile_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [input.categoryId, input.title, input.slug, input.description, input.price, input.stock, input.supportsCustomMeasurement, input.measurementProfileId],
+    );
+    await replaceProductImagesAndColors(connection, result.insertId, input);
+    await connection.commit();
+    return result.insertId;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function updateProduct(
+  productId: number,
+  input: ProductEditorInput,
+): Promise<boolean> {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.execute<ResultSetHeader>(
+      `UPDATE products
+       SET category_id = ?, title = ?, slug = ?, description = ?, price = ?, stock = ?, supports_custom_measurement = ?, measurement_profile_id = ?
+       WHERE id = ?`,
+      [input.categoryId, input.title, input.slug, input.description, input.price, input.stock, input.supportsCustomMeasurement, input.measurementProfileId, productId],
+    );
+    if (result.affectedRows !== 1) {
+      await connection.rollback();
+      return false;
+    }
+    await replaceProductImagesAndColors(connection, productId, input);
+    await connection.commit();
+    return true;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function replaceProductImagesAndColors(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  productId: number,
+  input: ProductEditorInput,
+): Promise<void> {
+  await connection.execute("DELETE FROM product_images WHERE product_id = ?", [productId]);
+  await connection.execute("DELETE FROM product_colors WHERE product_id = ?", [productId]);
+  await connection.execute("DELETE FROM product_sizes WHERE product_id = ?", [productId]);
+  for (const [index, image] of input.images.entries()) {
+    await connection.execute(
+      "INSERT INTO product_images (product_id, image_url, sort_order) VALUES (?, ?, ?)",
+      [productId, image, index + 1],
+    );
+  }
+  for (const color of input.colors) {
+    await connection.execute(
+      "INSERT INTO product_colors (product_id, color_name, color_code) VALUES (?, ?, ?)",
+      [productId, color.name, color.code],
+    );
+  }
+  for (const [index, size] of input.standardSizes.entries()) {
+    await connection.execute(
+      "INSERT INTO product_sizes (product_id, size_label, size_group, sort_order) VALUES (?, ?, 'unisex', ?)",
+      [productId, size, index + 1],
+    );
+  }
+}
+
+export async function getMeasurementProfiles() {
+  const [profiles] = await db.query(`
+    SELECT id, name, audience, description, how_to_measure_video_url
+    FROM measurement_profiles WHERE is_active = 1 ORDER BY audience, name
+  `);
+  return profiles;
+}
+
+export async function deleteProduct(productId: number): Promise<boolean> {
+  const [result] = await db.execute<ResultSetHeader>(
+    "DELETE FROM products WHERE id = ?",
+    [productId],
+  );
+  return result.affectedRows === 1;
+}
 
 
 //get all data....
@@ -6,7 +113,8 @@ export const getAllProducts = async () => {
 
   const [productRows] = await db.query(`
     SELECT p.id, p.category_id, p.title, p.slug, p.description, p.price, p.stock,
-      p.is_mother_child_matching AS isMotherChildMatching, p.created_at, p.updated_at,
+      p.is_mother_child_matching AS isMotherChildMatching, p.supports_custom_measurement AS supportsCustomMeasurement,
+      p.measurement_profile_id AS measurementProfileId, p.created_at, p.updated_at,
       c.name AS category,
       c.main_category AS mainCategory
     FROM products p
@@ -23,6 +131,9 @@ export const getAllProducts = async () => {
     const [colorRows] = await db.query(`
     SELECT product_id, color_name, color_code FROM product_colors
   `);
+  const [sizeRows] = await db.query(`
+    SELECT product_id, size_label, size_group FROM product_sizes ORDER BY sort_order, id
+  `);
 
 
   const products = (productRows as any[]).map((product)=>{
@@ -37,7 +148,10 @@ export const getAllProducts = async () => {
         );
 
     return {
-      ...product, images, colors
+      ...product, images, colors,
+      standardSizes: (sizeRows as any[])
+        .filter((size) => size.product_id === product.id)
+        .map((size) => ({ label: size.size_label, group: size.size_group }))
     }
   });
 
