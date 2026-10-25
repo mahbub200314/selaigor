@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import api from "@/lib/axios";
 
 const footerData = {
   brand: {
@@ -48,6 +49,8 @@ const footerData = {
     },
   ],
 
+  copyrightText: "© 2026 SELAIGOR. All rights reserved.",
+
   socialLinks: [
     {
       label: "Facebook",
@@ -75,10 +78,33 @@ const footerData = {
 };
 
 export default function Footer() {
-    const [year, setYear] = useState(null);
-    useEffect(() => {
-    setYear(new Date().getFullYear());
-     }, []);
+  const [content, setContent] = useState({
+    socialLinks: footerData.socialLinks,
+    copyrightText: footerData.copyrightText,
+  });
+
+  useEffect(() => {
+    let active = true;
+    api.get("/footer")
+      .then((response) => {
+        const data = response.data?.data;
+        if (
+          !data ||
+          !Array.isArray(data.socialLinks) ||
+          typeof data.copyrightText !== "string"
+        ) {
+          throw new Error("Unexpected footer content response.");
+        }
+        if (active) setContent(data);
+      })
+      .catch((error) => {
+        console.error("Unable to load footer content:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [email, setEmail] = useState("");
 
@@ -154,7 +180,7 @@ export default function Footer() {
             </p>
 
             <div className="mt-6 flex flex-wrap gap-5">
-              {footerData.socialLinks.map((social) => (
+              {content.socialLinks.map((social) => (
                 <a
                   key={social.label}
                   href={social.href}
@@ -197,7 +223,7 @@ export default function Footer() {
       <div className="border-t border-white/15">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-6 text-center sm:px-8 md:flex-row md:text-left lg:px-12">
           <p className="text-xs text-white/45">
-            © {year ?? ""} {footerData.brand.name}. All rights reserved.
+            {content.copyrightText}
           </p>
 
           <div className="flex gap-5">

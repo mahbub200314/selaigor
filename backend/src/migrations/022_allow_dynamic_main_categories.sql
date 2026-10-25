@@ -1,0 +1,2 @@
+ALTER TABLE categories
+  MODIFY COLUMN main_category VARCHAR(100) NOT NULL DEFAULT 'women';

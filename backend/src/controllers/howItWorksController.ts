@@ -22,21 +22,21 @@ export const getHowItWorks = async (req: Request, res: Response) => {
 // Validate and save all five steps together so an incomplete edit cannot be published.
 export const saveHowItWorks = async (req: Request, res: Response) => {
   const body = req.body as Partial<HowItWorksContent> | undefined;
-  const validText = (value: unknown): value is string =>
-    typeof value === "string" && value.trim().length > 0 && value.length <= 1000;
+  const validText = (value: unknown, maxLength: number): value is string =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= maxLength;
 
   if (
     !body ||
-    !validText(body.title) ||
-    !validText(body.description) ||
+    !validText(body.title, 200) ||
+    !validText(body.description, 1000) ||
     !Array.isArray(body.steps) ||
     body.steps.length !== 5 ||
     body.steps.some(
       (step, index) =>
         !step ||
         step.number !== index + 1 ||
-        !validText(step.title) ||
-        !validText(step.description),
+        !validText(step.title, 200) ||
+        !validText(step.description, 1000),
     )
   ) {
     return res.status(400).json({

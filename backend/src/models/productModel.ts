@@ -456,9 +456,8 @@ export const getNewArrivalProducts = async () => {
   const [productRows] = await db.query(`
     SELECT p.id, p.title, p.slug, p.description, p.price, p.stock, p.created_at, c.name AS category, c.main_category AS mainCategory
     FROM products p JOIN categories c  ON p.category_id = c.id
+    WHERE p.created_at >= NOW() - INTERVAL 5 DAY
     ORDER BY p.created_at DESC
-
-    LIMIT 12
   `);
 
   const [imageRows] = await db.query(`

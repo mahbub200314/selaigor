@@ -11,7 +11,7 @@ router.get("/", getHowItWorks);
 router.put(
   "/admin",
   authenticateToken,
-  requireRole("admin", "manager"),
+  requireRole("admin"),
   saveHowItWorks,
 );
 

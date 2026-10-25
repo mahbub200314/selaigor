@@ -20,6 +20,7 @@ async function AllProductsContent() {
       price: product.price,
       discountPrice: product.discount_price ?? product.discountPrice ?? null,
       mainCategory: product.mainCategory,
+      createdAt: product.created_at,
     }));
   } catch (error) {
     console.error("Unable to fetch all products:", error);

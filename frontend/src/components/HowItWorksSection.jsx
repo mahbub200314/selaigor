@@ -10,8 +10,8 @@ export default function HowItWorksSection({ content, compact = false }) {
         <Heading
           description={content.description}
           eyebrow="MADE TO FIT YOUR MOMENTS"
-          highlight="Selaigor Works"
-          title="How"
+          highlight={content.title}
+          title=""
         />
 
         <ol className="mx-auto grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-5">

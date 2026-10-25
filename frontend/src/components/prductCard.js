@@ -12,6 +12,13 @@ import {
   toggleWishlistItem,
 } from "@/lib/storefront";
 
+function isWithinDays(dateValue, days = 5) {
+  if (!dateValue) return false;
+  const timestamp = new Date(dateValue).getTime();
+  if (Number.isNaN(timestamp)) return false;
+  return Date.now() - timestamp <= days * 24 * 60 * 60 * 1000;
+}
+
 export default function ProductCard({
   product,
   width = "100%",
@@ -67,7 +74,7 @@ export default function ProductCard({
   const title = product.name || product.title || "Untitled product";
   const image = product.image || product.images?.[0];
   const price = Number(product.price);
-  const isNew = product.isNew ?? product.is_new ?? false;
+  const isNew = product.isNew ?? product.is_new ?? isWithinDays(product.createdAt || product.created_at, 5);
 
   const discountPrice =
     product.discountPrice ?? product.discount_price ?? null;

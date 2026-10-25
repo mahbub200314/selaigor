@@ -1,4 +1,5 @@
 import pool from "../config/db";
+import type { ResultSetHeader } from "mysql2/promise";
 
 // get categories....
 export const getAllCategories = async () => {
@@ -15,4 +16,20 @@ export const getAllCategories = async () => {
   `);
 
   return rows;
+};
+
+export interface NewCategory {
+  name: string;
+  slug: string;
+  mainCategory: string;
+}
+
+export const createCategory = async (category: NewCategory): Promise<number> => {
+  const [result] = await pool.execute<ResultSetHeader>(
+    `INSERT INTO categories (name, slug, main_category)
+     VALUES (?, ?, ?)`,
+    [category.name, category.slug, category.mainCategory],
+  );
+
+  return result.insertId;
 };

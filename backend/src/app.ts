@@ -9,6 +9,7 @@ import orderRoutes from "./routes/orderRoutes";
 import howItWorksRoutes from "./routes/howItWorksRoutes";
 import sizeGuideRoutes from "./routes/sizeGuideRoutes";
 import adminUserRoutes from "./routes/adminUserRoutes";
+import footerRoutes from "./routes/footerRoutes";
 const app = express();
 
 app.use(cors());
@@ -27,6 +28,7 @@ app.use('/api/hero', heroRoutes)
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes)
 app.use('/api/how-it-works', howItWorksRoutes)
+app.use('/api/footer', footerRoutes)
 app.use('/api/size-guide', sizeGuideRoutes)
 app.use('/api/admin', adminUserRoutes)
 export default app;

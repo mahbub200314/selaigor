@@ -27,6 +27,7 @@ async function MotherChildMatchingContent({ initialProducts } = {}) {
       image: product.images?.[0] ?? product.image ?? null,
       price: product.price,
       discountPrice: product.discount_price ?? product.discountPrice ?? null,
+        createdAt: product.created_at,
   }));
 
   return (
