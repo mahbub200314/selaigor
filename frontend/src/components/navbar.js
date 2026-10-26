@@ -78,6 +78,7 @@ export default function Navbar() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [userRole, setUserRole] = useState("");
   const [profileImage, setProfileImage] = useState(defaultAvatar);
+  const [siteLogo, setSiteLogo] = useState("/selaigor.png");
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
@@ -176,6 +177,16 @@ export default function Navbar() {
         setProfileImage(defaultAvatar);
       }
     };
+
+    // Fetch live site logo
+    api.get("/settings").then((res) => {
+      const logo = res.data?.data?.logoUrl;
+      if (logo) {
+        const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL || (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/api\/?$/, ""));
+        const fullLogo = /^https?:\/\//i.test(logo) ? logo : `${backendUrl}${logo.startsWith("/") ? "" : "/"}${logo}`;
+        setSiteLogo(fullLogo);
+      }
+    }).catch(() => {});
 
     syncAuthState();
     syncStorefrontCounts();
@@ -285,8 +296,13 @@ export default function Navbar() {
         </button>
 
         <a className="group shrink-0" href="/" aria-label="Selaigor home">
-          <Image src='/selaigor.png'  width={100} height={100} alt="SELAIGOR"
-            className="h-[60px] "
+          <img
+            src={siteLogo}
+            alt="SELAIGOR"
+            className="h-[60px] w-auto max-w-[170px] object-contain transition-transform group-hover:scale-105"
+            onError={(e) => {
+              e.currentTarget.src = "/selaigor.png";
+            }}
           />
         </a>
 

@@ -1,14 +1,16 @@
 import {
   FiBox,
   FiFileText,
-  FiLink,
   FiGrid,
   FiImage,
+  FiLink,
   FiLogOut,
   FiRefreshCw,
+  FiShield,
   FiShoppingBag,
   FiUsers,
 } from "react-icons/fi";
+import { getApiAssetUrl } from "../../api/adminApi";
 
 const baseNavItems = [
   { id: "dashboard", label: "Dashboard", icon: FiGrid },
@@ -20,6 +22,8 @@ const adminNavItems = [
   { id: "hero", label: "Hero Section", icon: FiImage },
   { id: "how-it-works", label: "How It Works", icon: FiFileText },
   { id: "footer", label: "Footer", icon: FiLink },
+  { id: "users", label: "Users", icon: FiUsers },
+  { id: "profile", label: "Admin Profile", icon: FiShield },
 ];
 
 /**
@@ -30,6 +34,7 @@ export default function PanelLayout({
   session,
   page,
   setPage,
+  logoUrl,
   loading,
   refresh,
   logout,
@@ -37,23 +42,31 @@ export default function PanelLayout({
 }) {
   const isAdmin = session?.user?.role === "admin";
   const navItems = isAdmin
-    ? [...baseNavItems, ...adminNavItems, { id: "users", label: "Users", icon: FiUsers }]
+    ? [...baseNavItems, ...adminNavItems]
     : baseNavItems;
 
   const currentNav = navItems.find((item) => item.id === page);
   const activeTitle = currentNav?.label || "Dashboard";
+  const effectiveLogo = getApiAssetUrl(logoUrl);
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-800 antialiased">
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 hidden w-64 flex-col bg-slate-950 p-5 text-slate-300 md:flex z-30">
+      <aside className="fixed inset-y-0 hidden w-64 flex-col bg-[#f7f3f0] p-5 text-slate-300 md:flex z-30">
         {/* Brand */}
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex size-15 items-center justify-center rounded-xl  text-white ">
-            <img src="/selaigor1.png"  alt="selaigor logo" className="rounded-[0.5rem]" />
+          <div className="flex size-14 items-center justify-center rounded-xl bg-white/5 p-1 text-white border border-white/10 overflow-hidden">
+            <img
+              src={effectiveLogo}
+              alt="selaigor logo"
+              className="max-h-11 max-w-full object-contain rounded-md"
+              onError={(e) => {
+                e.currentTarget.src = "/selaigor1.png";
+              }}
+            />
           </div>
           <div>
-            <p className="text-xl font-black tracking-tight text-white leading-tight">
+            <p className="text-xl font-black tracking-tight text-black leading-tight">
               Selaigor
             </p>
             <p className="text-xs font-semibold text-slate-400">Control Panel</p>
@@ -61,7 +74,7 @@ export default function PanelLayout({
         </div>
 
         {/* Navigation items */}
-        <nav className="flex-1 space-y-1.5" aria-label="Main navigation">
+        <nav className="flex-1 space-y-1.5 overflow-y-auto no-scrollbar" aria-label="Main navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = page === item.id;
@@ -73,7 +86,7 @@ export default function PanelLayout({
                 className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition ${
                   isActive
                     ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/20"
-                    : "text-slate-400 hover:bg-slate-900 hover:text-white"
+                    : "text-slate-400 hover:bg-blue-500 hover:text-white"
                 }`}
               >
                 <Icon className={`size-4.5 ${isActive ? "text-white" : "text-slate-400"}`} />
@@ -84,21 +97,26 @@ export default function PanelLayout({
         </nav>
 
         {/* User Card */}
-        <div className="mt-auto rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-          <div className="flex items-center justify-between">
-            <div className="min-w-0 pr-2">
-              <p className="truncate text-sm font-bold text-white">
+        <div className="mt-auto rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => isAdmin && setPage("profile")}
+              className="min-w-0 flex-1 text-left group transition cursor-pointer"
+              title={isAdmin ? "Go to Admin Profile & Settings" : undefined}
+            >
+              <p className="truncate text-sm font-bold text-white group-hover:text-indigo-300">
                 {session?.user?.name || "Administrator"}
               </p>
               <p className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
                 {session?.user?.role || "Staff"}
               </p>
-            </div>
+            </button>
             <button
               type="button"
               onClick={logout}
               title="Logout"
-              className="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/20 hover:text-rose-400 transition"
+              className="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/20 hover:text-rose-400 transition shrink-0"
               aria-label="Logout"
             >
               <FiLogOut className="size-4" />
@@ -158,10 +176,10 @@ export default function PanelLayout({
                 key={item.id}
                 type="button"
                 onClick={() => setPage(item.id)}
-                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                   isActive
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                 }`}
               >
                 <Icon className="size-3.5" />
@@ -172,9 +190,7 @@ export default function PanelLayout({
         </nav>
 
         {/* Page Content Viewport */}
-        <section className="p-4 sm:p-6 md:p-8 max-w-7xl">
-          {children}
-        </section>
+        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">{children}</div>
       </div>
     </main>
   );

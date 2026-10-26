@@ -34,7 +34,9 @@ export async function request(token, path, options = {}) {
  * Converts a relative media path into a fully qualified URL
  */
 export function getApiAssetUrl(path) {
-  if (!path?.startsWith("/")) return path;
+  if (!path) return "/selaigor1.png";
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  if (!path.startsWith("/")) return `/${path}`;
   return `${API_URL.replace(/\/api$/, "")}${path}`;
 }
 
@@ -51,6 +53,70 @@ export async function uploadProductImages(token, files) {
   });
 
   return result.data.images;
+}
+
+/**
+ * Creates a new category / sub-category linked to a main category
+ */
+export async function createCategory(token, { name, mainCategory, slug }) {
+  const result = await request(token, "/categories", {
+    method: "POST",
+    body: JSON.stringify({ name, mainCategory, slug }),
+  });
+  return result.data;
+}
+
+/**
+ * Loads Admin Profile, Manager list, Permissions, and Site Settings
+ */
+export async function getAdminProfile(token) {
+  const result = await request(token, "/admin/profile");
+  return result.data;
+}
+
+/**
+ * Updates manager email and sets a new password
+ */
+export async function updateManagerCredentials(token, { managerId, email, password, name, phone }) {
+  const result = await request(token, "/admin/manager-credentials", {
+    method: "PATCH",
+    body: JSON.stringify({ managerId, email, password, name, phone }),
+  });
+  return result;
+}
+
+/**
+ * Updates manager active permission modules
+ */
+export async function updateManagerPermissions(token, permissions) {
+  const result = await request(token, "/admin/manager-permissions", {
+    method: "PATCH",
+    body: JSON.stringify({ permissions }),
+  });
+  return result;
+}
+
+/**
+ * Uploads and sets a new website brand logo
+ */
+export async function uploadWebsiteLogo(token, file) {
+  const body = new FormData();
+  body.append("logo", file);
+
+  const result = await request(token, "/admin/logo", {
+    method: "POST",
+    body,
+  });
+  return result.data;
+}
+
+/**
+ * Fetches public site settings
+ */
+export async function getSiteSettings() {
+  const response = await fetch(`${API_URL}/settings`);
+  const data = await response.json().catch(() => ({}));
+  return data.data || {};
 }
 
 /**

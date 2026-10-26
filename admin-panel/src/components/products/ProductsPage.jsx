@@ -12,7 +12,7 @@ import {
   FiFolderPlus,
 } from "react-icons/fi";
 import Modal from "../common/Modal";
-import { getApiAssetUrl } from "../../api/adminApi";
+import { createCategory, getApiAssetUrl } from "../../api/adminApi";
 import { taka } from "../../lib/format";
 
 /**
@@ -23,6 +23,7 @@ export function CategoryModal({
   categories,
   initialMainCategory = "",
   onClose,
+  saveCategory,
   onSaveCategory,
 }) {
   const existingMainCategories = useMemo(() => {
@@ -67,10 +68,22 @@ export function CategoryModal({
     setError("");
 
     try {
-      const created = await onSaveCategory({
-        name: finalName,
-        mainCategory: finalMain,
-      });
+      const fn = onSaveCategory || saveCategory;
+      let created = null;
+
+      if (typeof fn === "function") {
+        created = await fn({
+          name: finalName,
+          mainCategory: finalMain,
+        });
+      } else {
+        const token = sessionStorage.getItem("adminToken");
+        created = await createCategory(token, {
+          name: finalName,
+          mainCategory: finalMain,
+        });
+      }
+
       onClose(created);
     } catch (err) {
       setError(err?.message || "Failed to create category.");
@@ -197,6 +210,7 @@ function ProductForm({
   profiles,
   onClose,
   onSave,
+  saveCategory,
   onSaveCategory,
   uploadImages,
 }) {
@@ -353,10 +367,21 @@ function ProductForm({
     setSubError("");
 
     try {
-      const created = await onSaveCategory({
-        name: trimmed,
-        mainCategory: effectiveMain,
-      });
+      const fn = onSaveCategory || saveCategory;
+      let created = null;
+
+      if (typeof fn === "function") {
+        created = await fn({
+          name: trimmed,
+          mainCategory: effectiveMain,
+        });
+      } else {
+        const token = sessionStorage.getItem("adminToken");
+        created = await createCategory(token, {
+          name: trimmed,
+          mainCategory: effectiveMain,
+        });
+      }
 
       if (created) {
         if (created.mainCategory) {
@@ -849,8 +874,10 @@ export default function ProductsPage({
   saveProduct,
   deleteProduct,
   saveCategory,
+  onSaveCategory,
   uploadImages,
 }) {
+  const categorySaver = onSaveCategory || saveCategory;
   const [editing, setEditing] = useState(null);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [search, setSearch] = useState("");
@@ -1180,7 +1207,8 @@ export default function ProductsPage({
             await saveProduct(...args);
             setEditing(null);
           }}
-          onSaveCategory={saveCategory}
+          onSaveCategory={categorySaver}
+          saveCategory={categorySaver}
           uploadImages={uploadImages}
         />
       )}
@@ -1190,7 +1218,8 @@ export default function ProductsPage({
         <CategoryModal
           categories={categories}
           onClose={() => setShowCategoryModal(false)}
-          onSaveCategory={saveCategory}
+          onSaveCategory={categorySaver}
+          saveCategory={categorySaver}
         />
       )}
     </>
