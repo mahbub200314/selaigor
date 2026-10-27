@@ -9,12 +9,28 @@ function toImageUrl(imagePath) {
   return `${backendUrl.replace(/\/$/, "")}/${imagePath.replace(/^\//, "")}`;
 }
 
+const FALLBACK_SLIDES = [
+  {
+    id: "fallback-women",
+    image: "/womenbanner.jpg",
+    title: "Style that feels like you",
+    description: "Explore our latest collection of graceful dresses, kurtis, and everyday elegance.",
+    buttonText: "Shop Women",
+    buttonLink: "/shop?collection=women",
+    category: "Women's Collection",
+  },
+];
+
 export async function getHeroSlides() {
   try {
     const response = await api.get("/hero");
     const items = Array.isArray(response.data)
       ? response.data
       : response.data?.data ?? [];
+
+    if (!items.length) {
+      return FALLBACK_SLIDES;
+    }
 
     return items.slice(0, 3).map((slide, index) => ({
       id: slide.id ?? slide._id ?? index,
@@ -27,12 +43,12 @@ export async function getHeroSlides() {
     }));
   } catch (error) {
     console.error("Unable to load hero slides:", error.message);
-    return [];
+    return FALLBACK_SLIDES;
   }
 }
 
 export default async function Hero({ initialSlides } = {}) {
-  const slides = initialSlides ?? await getHeroSlides();
+  const slides = initialSlides ?? (await getHeroSlides());
 
   return <HeroSlider slides={slides} />;
 }
