@@ -67,6 +67,32 @@ export async function createCategory(token, { name, mainCategory, slug }) {
 }
 
 /**
+ * Deletes a sub-category by ID
+ */
+export async function deleteCategory(token, categoryId, force = false) {
+  const query = force ? "?force=true" : "";
+  const result = await request(token, `/categories/${categoryId}${query}`, {
+    method: "DELETE",
+  });
+  return result;
+}
+
+/**
+ * Deletes an entire main category and its sub-categories
+ */
+export async function deleteMainCategory(token, mainCategory, force = false) {
+  const query = force ? "?force=true" : "";
+  const result = await request(
+    token,
+    `/categories/main/${encodeURIComponent(mainCategory)}${query}`,
+    {
+      method: "DELETE",
+    }
+  );
+  return result;
+}
+
+/**
  * Loads Admin Profile, Manager list, Permissions, and Site Settings
  */
 export async function getAdminProfile(token) {

@@ -160,6 +160,20 @@ export default function AdminApp() {
       "Category created."
     );
 
+  const deleteCategoryAction = (categoryId, force = false) =>
+    mutate(
+      `/categories/${categoryId}${force ? "?force=true" : ""}`,
+      { method: "DELETE" },
+      "Category deleted."
+    );
+
+  const deleteMainCategoryAction = (mainCategory, force = false) =>
+    mutate(
+      `/categories/main/${encodeURIComponent(mainCategory)}${force ? "?force=true" : ""}`,
+      { method: "DELETE" },
+      `Main category "${mainCategory}" deleted.`
+    );
+
   const activeLogo = customLogo || data.logoUrl || "/selaigor1.png";
 
   return (
@@ -236,6 +250,8 @@ export default function AdminApp() {
           deleteProduct={deleteProduct}
           saveCategory={saveCategory}
           onSaveCategory={saveCategory}
+          deleteCategory={deleteCategoryAction}
+          deleteMainCategory={deleteMainCategoryAction}
           uploadImages={(files) => uploadProductImages(session.token, files)}
         />
       )}

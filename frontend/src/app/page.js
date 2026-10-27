@@ -8,6 +8,9 @@ import WomenProducts from "./home/womenProducts/page";
 import KidsProducts from "./home/kidsProducts/page";
 import MotherChildMatching from "./home/motherChildMatching/page";
 import HowItWorksPreview from "./home/howItWorks/page";
+import HeroSkeleton from "@/components/loading/HeroSkeleton";
+import HomeSkeleton from "@/components/loading/HomeSkeleton";
+import ProductGridSkeleton from "@/components/loading/ProductGridSkeleton";
 import { connection } from "next/server";
 
 async function HomeContent() {
@@ -15,7 +18,7 @@ async function HomeContent() {
 
   return (
     <div>
-      <Suspense fallback={<div className="min-h-[80vh] bg-plum lg:min-h-[90vh]" />}>
+      <Suspense fallback={<HeroSkeleton />}>
         <Hero />
       </Suspense>
 
@@ -26,11 +29,21 @@ async function HomeContent() {
       <KidsCollection />
       <KidsProducts />
 
-      <Suspense fallback={<div className="min-h-[50vh] bg-cream" />}>
+      <Suspense
+        fallback={
+          <ProductGridSkeleton count={4} title="Mother & Child Matching" />
+        }
+      >
         <MotherChildMatching />
       </Suspense>
 
-      <Suspense fallback={<div className="min-h-[50vh] bg-beige/35" />}>
+      <Suspense
+        fallback={
+          <div className="min-h-[40vh] bg-beige/30 flex items-center justify-center p-8">
+            <div className="h-8 w-48 rounded bg-plum/15 animate-pulse" />
+          </div>
+        }
+      >
         <HowItWorksPreview />
       </Suspense>
     </div>
@@ -39,7 +52,7 @@ async function HomeContent() {
 
 export default function Home() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-cream" />}>
+    <Suspense fallback={<HomeSkeleton />}>
       <HomeContent />
     </Suspense>
   );

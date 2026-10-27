@@ -1,6 +1,11 @@
 import { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
-import { createCategory, getAllCategories } from "../models/categoryModel";
+import {
+  createCategory,
+  deleteCategoryById,
+  deleteMainCategoryByName,
+  getAllCategories,
+} from "../models/categoryModel";
 
 export const getCategories = async (
   req: Request,
@@ -11,22 +16,20 @@ export const getCategories = async (
 
     res.status(200).json({
       success: true,
-      data: categories
+      data: categories,
     });
-
   } catch (error) {
     console.error(error);
-
     res.status(500).json({
       success: false,
-      message: "Failed to fetch categories"
+      message: "Failed to fetch categories",
     });
   }
 };
 
 export const createCategoryForAdmin = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
   const body = req.body as Record<string, unknown> | null;
   const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -43,7 +46,8 @@ export const createCategoryForAdmin = async (
   ) {
     res.status(400).json({
       success: false,
-      message: "Category and main category names must be between 1 and 100 characters.",
+      message:
+        "Category and main category names must be between 1 and 100 characters.",
     });
     return;
   }
@@ -70,7 +74,8 @@ export const createCategoryForAdmin = async (
     ) {
       res.status(409).json({
         success: false,
-        message: "A sub-category with this name already exists under this main category.",
+        message:
+          "A sub-category with this name already exists under this main category.",
       });
       return;
     }
@@ -79,6 +84,98 @@ export const createCategoryForAdmin = async (
     res.status(500).json({
       success: false,
       message: "Could not create category.",
+    });
+  }
+};
+
+/**
+ * Controller to delete a sub-category by ID
+ */
+export const deleteCategoryForAdmin = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const id = Number(req.params.id);
+  const force = req.query.force === "true";
+
+  if (!id || Number.isNaN(id) || id <= 0) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid category ID.",
+    });
+    return;
+  }
+
+  try {
+    const result = await deleteCategoryById(id, force);
+
+    if (!result.success) {
+      res.status(409).json({
+        success: false,
+        productCount: result.productCount,
+        message:
+          result.message ||
+          `Cannot delete category because ${result.productCount} products are linked to it.`,
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Sub-category deleted successfully.",
+      data: { id },
+    });
+  } catch (error) {
+    console.error("Failed to delete category:", error);
+    res.status(500).json({
+      success: false,
+      message: "Could not delete category.",
+    });
+  }
+};
+
+/**
+ * Controller to delete a main category and its sub-categories
+ */
+export const deleteMainCategoryForAdmin = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const mainCategory = typeof req.params.mainCategory === "string" ? req.params.mainCategory.trim() : "";
+  const force = req.query.force === "true";
+
+  if (!mainCategory) {
+    res.status(400).json({
+      success: false,
+      message: "Main category name is required.",
+    });
+    return;
+  }
+
+  try {
+    const result = await deleteMainCategoryByName(mainCategory, force);
+
+    if (!result.success) {
+      res.status(409).json({
+        success: false,
+        productCount: result.productCount,
+        message:
+          result.message ||
+          `Cannot delete main category "${mainCategory}" because ${result.productCount} products exist under it.`,
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Main category "${mainCategory}" deleted successfully.`,
+      data: { mainCategory },
+    });
+  } catch (error) {
+    console.error("Failed to delete main category:", error);
+    res.status(500).json({
+      success: false,
+      message: "Could not delete main category.",
     });
   }
 };

@@ -12,20 +12,39 @@ import {
   FiFolderPlus,
 } from "react-icons/fi";
 import Modal from "../common/Modal";
-import { createCategory, getApiAssetUrl } from "../../api/adminApi";
+import {
+  createCategory,
+  deleteCategory as apiDeleteCategory,
+  deleteMainCategory as apiDeleteMainCategory,
+  getApiAssetUrl,
+} from "../../api/adminApi";
 import { taka } from "../../lib/format";
 
 /**
  * CategoryModal Component
- * Allows admin/manager to create a new Main Category and/or Sub-Category on the fly.
+ * Allows admin/manager to view, delete, and create Main Categories and Sub-Categories.
  */
 export function CategoryModal({
-  categories,
+  categories = [],
+  products = [],
   initialMainCategory = "",
+  initialTab = "manage",
   onClose,
   saveCategory,
   onSaveCategory,
+  deleteCategory,
+  deleteMainCategory,
 }) {
+  const [activeTab, setActiveTab] = useState(initialTab); // "manage" | "add"
+  const [name, setName] = useState("");
+  const [customMainCategory, setCustomMainCategory] = useState("");
+  const [isCustomMain, setIsCustomMain] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [deletingMain, setDeletingMain] = useState(null);
+  const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
   const existingMainCategories = useMemo(() => {
     const list = [
       ...new Set(
@@ -37,17 +56,29 @@ export function CategoryModal({
     return list.length > 0 ? list : ["women", "kids"];
   }, [categories]);
 
-  const [name, setName] = useState("");
   const [mainCategory, setMainCategory] = useState(
     initialMainCategory || existingMainCategories[0] || "women"
   );
-  const [customMainCategory, setCustomMainCategory] = useState("");
-  const [isCustomMain, setIsCustomMain] = useState(
-    !initialMainCategory && existingMainCategories.length === 0
-  );
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
 
+  // Group categories by main category and compute product counts
+  const groupedCategories = useMemo(() => {
+    const map = {};
+    for (const cat of categories) {
+      const main = (cat.mainCategory || "women").toLowerCase();
+      if (!map[main]) {
+        map[main] = [];
+      }
+      const count =
+        cat.productCount !== undefined
+          ? Number(cat.productCount)
+          : products.filter((p) => String(p.category_id) === String(cat.id)).length;
+
+      map[main].push({ ...cat, computedProductCount: count });
+    }
+    return map;
+  }, [categories, products]);
+
+  // Handle Create Category
   async function handleSubmit(event) {
     event.preventDefault();
     const finalName = name.trim();
@@ -66,6 +97,7 @@ export function CategoryModal({
 
     setSubmitting(true);
     setError("");
+    setSuccessMsg("");
 
     try {
       const fn = onSaveCategory || saveCategory;
@@ -84,7 +116,11 @@ export function CategoryModal({
         });
       }
 
-      onClose(created);
+      setName("");
+      setCustomMainCategory("");
+      setIsCustomMain(false);
+      setSuccessMsg(`Category "${finalName}" created under "${finalMain}".`);
+      setActiveTab("manage");
     } catch (err) {
       setError(err?.message || "Failed to create category.");
     } finally {
@@ -92,109 +128,325 @@ export function CategoryModal({
     }
   }
 
+  // Handle Delete Sub Category
+  async function handleDeleteSub(category) {
+    const pCount = category.computedProductCount || 0;
+    let force = false;
+
+    if (pCount > 0) {
+      const confirmDelete = window.confirm(
+        `Warning: Sub-category "${category.name}" has ${pCount} product(s) assigned to it.\n\nAre you sure you want to delete this category along with its products?`
+      );
+      if (!confirmDelete) return;
+      force = true;
+    } else {
+      const confirmDelete = window.confirm(
+        `Are you sure you want to delete sub-category "${category.name}"?`
+      );
+      if (!confirmDelete) return;
+    }
+
+    setDeletingId(category.id);
+    setError("");
+    setSuccessMsg("");
+
+    try {
+      if (typeof deleteCategory === "function") {
+        await deleteCategory(category.id, force);
+      } else {
+        const token = sessionStorage.getItem("adminToken");
+        await apiDeleteCategory(token, category.id, force);
+      }
+      setSuccessMsg(`Sub-category "${category.name}" deleted successfully.`);
+    } catch (err) {
+      setError(err?.message || "Failed to delete sub-category.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  // Handle Delete Main Category
+  async function handleDeleteMain(mainCat, subCats) {
+    const totalProducts = subCats.reduce(
+      (acc, c) => acc + (c.computedProductCount || 0),
+      0
+    );
+    let force = false;
+
+    if (totalProducts > 0) {
+      const confirmDelete = window.confirm(
+        `Warning: Main category "${mainCat.toUpperCase()}" contains ${subCats.length} sub-categories and ${totalProducts} product(s).\n\nAre you sure you want to delete this entire main category and all associated items?`
+      );
+      if (!confirmDelete) return;
+      force = true;
+    } else {
+      const confirmDelete = window.confirm(
+        `Are you sure you want to delete main category "${mainCat.toUpperCase()}" and all its sub-categories?`
+      );
+      if (!confirmDelete) return;
+    }
+
+    setDeletingMain(mainCat);
+    setError("");
+    setSuccessMsg("");
+
+    try {
+      if (typeof deleteMainCategory === "function") {
+        await deleteMainCategory(mainCat, force);
+      } else {
+        const token = sessionStorage.getItem("adminToken");
+        await apiDeleteMainCategory(token, mainCat, force);
+      }
+      setSuccessMsg(`Main category "${mainCat.toUpperCase()}" deleted successfully.`);
+    } catch (err) {
+      setError(err?.message || "Failed to delete main category.");
+    } finally {
+      setDeletingMain(null);
+    }
+  }
+
   return (
-    <Modal title="Add New Category" onClose={() => onClose(null)}>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Main Category */}
-        <div>
-          <div className="flex items-center justify-between">
-            <label className="label">
-              Main Category <span className="text-rose-500">*</span>
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setIsCustomMain(!isCustomMain);
-                setCustomMainCategory("");
-              }}
-              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition"
-            >
-              {isCustomMain ? "← Choose from existing" : "+ Create new main category"}
-            </button>
-          </div>
-
-          {isCustomMain ? (
-            <input
-              type="text"
-              value={customMainCategory}
-              onChange={(e) => setCustomMainCategory(e.target.value)}
-              placeholder="e.g. Men, Accessories, Cosmetics, Winter"
-              required
-              autoFocus
-              className="mt-1.5"
-            />
-          ) : (
-            <select
-              value={mainCategory}
-              onChange={(e) => setMainCategory(e.target.value)}
-              className="mt-1.5"
-              required
-            >
-              {existingMainCategories.map((cat) => (
-                <option value={cat} key={cat}>
-                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                </option>
-              ))}
-            </select>
-          )}
-          <p className="mt-1 text-xs text-slate-400">
-            {isCustomMain
-              ? "Type any brand new main category name."
-              : "Select an existing main category or click above to add a new one."}
-          </p>
+    <Modal title="Manage Categories" onClose={() => onClose(null)}>
+      <div className="space-y-4">
+        {/* Navigation Tabs */}
+        <div className="flex border-b border-slate-200">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("manage");
+              setError("");
+              setSuccessMsg("");
+            }}
+            className={`flex-1 py-2.5 text-xs font-bold text-center border-b-2 transition ${
+              activeTab === "manage"
+                ? "border-indigo-600 text-indigo-600"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            📋 Categories &amp; Delete
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("add");
+              setError("");
+              setSuccessMsg("");
+            }}
+            className={`flex-1 py-2.5 text-xs font-bold text-center border-b-2 transition ${
+              activeTab === "add"
+                ? "border-indigo-600 text-indigo-600"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            ➕ Add New Category
+          </button>
         </div>
 
-        {/* Sub Category Name */}
-        <div>
-          <label className="label">
-            Sub Category Name <span className="text-rose-500">*</span>
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Panjabi, Salwar Kameez, Frock, T-Shirts"
-            required
-            className="mt-1.5"
-          />
-          <p className="mt-1 text-xs text-slate-400">
-            This sub-category will be grouped under &quot;
-            {isCustomMain ? customMainCategory || "New Main Category" : mainCategory}
-            &quot;.
-          </p>
-        </div>
-
-        {/* Error Feedback */}
+        {/* Feedback alerts */}
         {error && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-xl bg-rose-50 p-3.5 text-sm text-rose-700 border border-rose-200"
+            className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 border border-rose-200"
           >
             <FiAlertCircle className="size-4 shrink-0 text-rose-600" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Action Controls */}
-        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => onClose(null)}
-            disabled={submitting}
+        {successMsg && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700 border border-emerald-200"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="btn-primary flex items-center gap-1.5"
-            disabled={submitting}
-          >
-            <FiPlus className="size-4" />
-            <span>{submitting ? "Saving..." : "Save Category"}</span>
-          </button>
-        </div>
-      </form>
+            <span className="font-bold">✓</span>
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        {/* Tab 1: Manage & Delete Categories */}
+        {activeTab === "manage" && (
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+            {Object.keys(groupedCategories).length === 0 ? (
+              <p className="text-center py-6 text-xs text-slate-500">
+                No categories found. Click "+ Add New Category" to create one.
+              </p>
+            ) : (
+              Object.entries(groupedCategories).map(([mainCat, subCats]) => {
+                const totalMainProducts = subCats.reduce(
+                  (sum, c) => sum + (c.computedProductCount || 0),
+                  0
+                );
+                const isDeletingThisMain = deletingMain === mainCat;
+
+                return (
+                  <div
+                    key={mainCat}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3"
+                  >
+                    {/* Main Category Header with Delete Button */}
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-sm uppercase tracking-wider text-slate-800">
+                          {mainCat}
+                        </span>
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          {subCats.length} sub-categories • {totalMainProducts} products
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMain(mainCat, subCats)}
+                        disabled={isDeletingThisMain}
+                        title={`Delete main category "${mainCat}"`}
+                        className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100 transition border border-rose-200/80 disabled:opacity-50"
+                      >
+                        <FiTrash2 className="size-3.5" />
+                        <span>{isDeletingThisMain ? "Deleting..." : "Delete Main"}</span>
+                      </button>
+                    </div>
+
+                    {/* Sub-categories List */}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {subCats.map((subCat) => {
+                        const isDeletingThisSub = deletingId === subCat.id;
+                        return (
+                          <div
+                            key={subCat.id}
+                            className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-2xs hover:border-indigo-200 transition"
+                          >
+                            <div className="min-w-0 pr-2">
+                              <p className="truncate text-xs font-bold text-slate-800">
+                                {subCat.name}
+                              </p>
+                              <span className="text-[10px] text-slate-400">
+                                {subCat.computedProductCount} product(s)
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSub(subCat)}
+                              disabled={isDeletingThisSub}
+                              title={`Delete sub-category "${subCat.name}"`}
+                              className="size-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0 disabled:opacity-50"
+                            >
+                              <FiTrash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("add")}
+              className="btn-secondary w-full py-2.5 text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <FiPlus className="size-3.5" />
+              <span>+ Add New Main or Sub Category</span>
+            </button>
+          </div>
+        )}
+
+        {/* Tab 2: Add New Category Form */}
+        {activeTab === "add" && (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Main Category */}
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="label">
+                  Main Category <span className="text-rose-500">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustomMain(!isCustomMain);
+                    setCustomMainCategory("");
+                  }}
+                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition"
+                >
+                  {isCustomMain ? "← Choose from existing" : "+ Create new main category"}
+                </button>
+              </div>
+
+              {isCustomMain ? (
+                <input
+                  type="text"
+                  value={customMainCategory}
+                  onChange={(e) => setCustomMainCategory(e.target.value)}
+                  placeholder="e.g. Men, Accessories, Cosmetics, Winter"
+                  required
+                  autoFocus
+                  className="mt-1.5"
+                />
+              ) : (
+                <select
+                  value={mainCategory}
+                  onChange={(e) => setMainCategory(e.target.value)}
+                  className="mt-1.5"
+                  required
+                >
+                  {existingMainCategories.map((cat) => (
+                    <option value={cat} key={cat}>
+                      {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <p className="mt-1 text-xs text-slate-400">
+                {isCustomMain
+                  ? "Type any brand new main category name."
+                  : "Select an existing main category or click above to add a new one."}
+              </p>
+            </div>
+
+            {/* Sub Category Name */}
+            <div>
+              <label className="label">
+                Sub Category Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Panjabi, Salwar Kameez, Frock, T-Shirts"
+                required
+                className="mt-1.5"
+              />
+              <p className="mt-1 text-xs text-slate-400">
+                This sub-category will be grouped under &quot;
+                {isCustomMain ? customMainCategory || "New Main Category" : mainCategory}
+                &quot;.
+              </p>
+            </div>
+
+            {/* Action Controls */}
+            <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setActiveTab("manage")}
+                disabled={submitting}
+              >
+                Back to List
+              </button>
+              <button
+                type="submit"
+                className="btn-primary flex items-center gap-1.5"
+                disabled={submitting}
+              >
+                <FiPlus className="size-4" />
+                <span>{submitting ? "Saving..." : "Save Category"}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
     </Modal>
   );
 }
@@ -875,6 +1127,8 @@ export default function ProductsPage({
   deleteProduct,
   saveCategory,
   onSaveCategory,
+  deleteCategory,
+  deleteMainCategory,
   uploadImages,
 }) {
   const categorySaver = onSaveCategory || saveCategory;
@@ -970,7 +1224,7 @@ export default function ProductsPage({
               onClick={() => setShowCategoryModal(true)}
             >
               <FiFolderPlus className="size-4 text-indigo-600" />
-              <span>+ Add Category</span>
+              <span>Categories & Delete</span>
             </button>
             <button
               type="button"
@@ -1217,9 +1471,12 @@ export default function ProductsPage({
       {showCategoryModal && (
         <CategoryModal
           categories={categories}
+          products={products}
           onClose={() => setShowCategoryModal(false)}
           onSaveCategory={categorySaver}
           saveCategory={categorySaver}
+          deleteCategory={deleteCategory}
+          deleteMainCategory={deleteMainCategory}
         />
       )}
     </>
