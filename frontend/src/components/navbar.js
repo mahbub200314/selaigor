@@ -75,6 +75,7 @@ export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [showNavigation, setShowNavigation] = useState(true);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [userRole, setUserRole] = useState("");
   const [profileImage, setProfileImage] = useState(defaultAvatar);
@@ -249,41 +250,91 @@ export default function Navbar() {
   }
 
   useEffect(() => {
-    let previousScrollY = window.scrollY;
-    let scrollFrame = 0;
+    // Smooth Main Navigation scroll controller with cooldown lock against scroll-anchoring jitter
+    let lastScrollY = window.scrollY;
+    let accumulatedDelta = 0;
+    let transitionLockUntil = 0;
+    let ticking = false;
 
-    // Use directional thresholds and one animation-frame update to keep the sticky menu from jittering.
     const handleScroll = () => {
-      if (scrollFrame) return;
+      if (ticking) return;
 
-      scrollFrame = window.requestAnimationFrame(() => {
-        scrollFrame = 0;
+      window.requestAnimationFrame(() => {
         const currentScrollY = window.scrollY;
-        const scrollDelta = currentScrollY - previousScrollY;
+        const delta = currentScrollY - lastScrollY;
+        const now = Date.now();
 
-        if (currentScrollY < 12) {
+        setIsScrolled(currentScrollY > 20);
+
+        // Near top of page: always keep main navigation open and clear lock
+        if (currentScrollY <= 60) {
           setShowNavigation(true);
-          previousScrollY = currentScrollY;
-        } else if (scrollDelta > 10) {
-          setShowNavigation(false);
-          previousScrollY = currentScrollY;
-        } else if (scrollDelta < -10) {
-          setShowNavigation(true);
-          previousScrollY = currentScrollY;
+          accumulatedDelta = 0;
+          transitionLockUntil = 0;
+          lastScrollY = currentScrollY;
+          ticking = false;
+          return;
         }
+
+        // Never hide while search overlay or mobile menu is active
+        if (isSearchOpen || isMenuOpen) {
+          setShowNavigation(true);
+          accumulatedDelta = 0;
+          transitionLockUntil = 0;
+          lastScrollY = currentScrollY;
+          ticking = false;
+          return;
+        }
+
+        // Critical: While expanding/collapsing (350ms cooldown), ignore browser scroll anchoring and reflow deltas
+        if (now < transitionLockUntil) {
+          lastScrollY = currentScrollY;
+          accumulatedDelta = 0;
+          ticking = false;
+          return;
+        }
+
+        // Directional hysteresis to eliminate jitter
+        if (delta > 0) {
+          if (accumulatedDelta < 0) accumulatedDelta = 0;
+          accumulatedDelta += delta;
+
+          // Deliberate 35px downward scroll to collapse main navigation
+          if (accumulatedDelta > 35) {
+            setShowNavigation(false);
+            transitionLockUntil = now + 350;
+            accumulatedDelta = 0;
+          }
+        } else if (delta < 0) {
+          if (accumulatedDelta > 0) accumulatedDelta = 0;
+          accumulatedDelta += delta;
+
+          // Deliberate 25px upward scroll to expand main navigation
+          if (accumulatedDelta < -25) {
+            setShowNavigation(true);
+            transitionLockUntil = now + 350;
+            accumulatedDelta = 0;
+          }
+        }
+
+        lastScrollY = currentScrollY;
+        ticking = false;
       });
+
+      ticking = true;
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
     };
-  }, []);
+  }, [isMenuOpen, isSearchOpen]);
 
   return (
     <>
-    <header className="sticky top-0 z-50 border-b border-plum/10 bg-cream/95 text-plum shadow-[0_8px_30px_rgb(74_24_48_/_0.06)] backdrop-blur-md">
+    <header className={`sticky top-0 z-50 border-b border-plum/10 bg-cream/95 text-plum backdrop-blur-md transition-shadow duration-300 [overflow-anchor:none] ${
+        isScrolled ? "shadow-[0_8px_30px_rgb(74_24_48_/_0.08)]" : "shadow-xs"
+      }`}>
       <div className="mx-auto flex h-[4.75rem] max-w-[93.5rem] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-6">
         <button
           aria-expanded={isMenuOpen}
@@ -464,12 +515,15 @@ export default function Navbar() {
       )}
 
       <div
-        className={`hidden overflow-hidden border-t border-plum/10 transition-all duration-300 lg:block ${
-          showNavigation ? "max-h-24 opacity-100" : "max-h-0 opacity-0"
+        className={`hidden border-t border-plum/10 transition-[grid-template-rows,opacity] duration-300 ease-in-out lg:grid [overflow-anchor:none] ${
+          showNavigation
+            ? "grid-rows-[1fr] opacity-100 pointer-events-auto"
+            : "grid-rows-[0fr] opacity-0 pointer-events-none"
         }`}
       >
-        <nav
-          aria-label="Main navigation"
+        <div className="overflow-hidden">
+          <nav
+            aria-label="Main navigation"
           className="mx-auto flex min-h-14 max-w-[92rem] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-3 xl:gap-x-6 xl:px-6"
         >
           {[...navigationItems, ...(userRole === "admin" || userRole === "manager" ? [
@@ -491,6 +545,7 @@ export default function Navbar() {
             </a>
           ))}
         </nav>
+        </div>
       </div>
     </header>
 
