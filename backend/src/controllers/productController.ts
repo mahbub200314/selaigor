@@ -12,6 +12,15 @@ function makeSlug(value: string): string {
   return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+function isValidFlashSaleDateTime(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day, hour, minute] = match.slice(1).map(Number);
+  if (year < 1000 || month < 1 || month > 12 || hour > 23 || minute > 59) return false;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day >= 1 && day <= daysInMonth;
+}
+
 function parseProductEditorInput(body: unknown): ProductEditorInput | null {
   const source = body as Record<string, unknown> | null;
   if (!source || typeof source !== "object") return null;
@@ -34,8 +43,34 @@ function parseProductEditorInput(body: unknown): ProductEditorInput | null {
   const supportsCustomMeasurement = source.supportsCustomMeasurement === true;
   const rawProfileId = source.measurementProfileId;
   const measurementProfileId = rawProfileId === null || rawProfileId === "" || rawProfileId === undefined ? null : Number(rawProfileId);
+  let flashSale: ProductEditorInput["flashSale"];
+  if ("flashSale" in source) {
+    if (source.flashSale === null) {
+      flashSale = null;
+    } else if (source.flashSale && typeof source.flashSale === "object") {
+      const sale = source.flashSale as Record<string, unknown>;
+      const salePrice = Number(sale.salePrice);
+      const startTime = typeof sale.startTime === "string" ? sale.startTime : "";
+      const endTime = typeof sale.endTime === "string" ? sale.endTime : "";
+      if (
+        !Number.isFinite(salePrice) ||
+        salePrice <= 0 ||
+        salePrice >= price ||
+        !isValidFlashSaleDateTime(startTime) ||
+        !isValidFlashSaleDateTime(endTime) ||
+        !Number.isFinite(Date.parse(startTime)) ||
+        !Number.isFinite(Date.parse(endTime)) ||
+        Date.parse(startTime) >= Date.parse(endTime)
+      ) {
+        return null;
+      }
+      flashSale = { salePrice, startTime, endTime };
+    } else {
+      return null;
+    }
+  }
   if (!Number.isInteger(categoryId) || categoryId < 1 || title.length < 2 || title.length > 200 || !slug || slug.length > 200 || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0 || images.length > 10 || colors.length > 20 || standardSizes.length > 30 || (measurementProfileId !== null && (!Number.isInteger(measurementProfileId) || measurementProfileId < 1)) || (supportsCustomMeasurement && measurementProfileId === null)) return null;
-  return { categoryId, title, slug, description, price, stock, images, colors, standardSizes, supportsCustomMeasurement, measurementProfileId: supportsCustomMeasurement ? measurementProfileId : null };
+  return { categoryId, title, slug, description, price, stock, images, colors, standardSizes, supportsCustomMeasurement, measurementProfileId: supportsCustomMeasurement ? measurementProfileId : null, ...(flashSale !== undefined ? { flashSale } : {}) };
 }
 
 export async function getMeasurementProfilesForAdmin(_req: Request, res: Response): Promise<void> {

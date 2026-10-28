@@ -5,6 +5,7 @@ import {
   FiImage,
   FiLink,
   FiLogOut,
+  FiMail,
   FiRefreshCw,
   FiShield,
   FiShoppingBag,
@@ -23,6 +24,7 @@ const adminNavItems = [
   { id: "how-it-works", label: "How It Works", icon: FiFileText },
   { id: "footer", label: "Footer", icon: FiLink },
   { id: "users", label: "Users", icon: FiUsers },
+  { id: "newsletter", label: "Subscribers", icon: FiMail },
   { id: "profile", label: "Admin Profile", icon: FiShield },
 ];
 

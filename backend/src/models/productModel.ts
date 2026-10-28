@@ -1,5 +1,6 @@
 import db from "../config/db";
-import type { ResultSetHeader } from "mysql2/promise";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { queueNewsletterNotification } from "./newsletterModel";
 
 export type ProductEditorInput = {
   categoryId: number;
@@ -13,6 +14,11 @@ export type ProductEditorInput = {
   standardSizes: string[];
   supportsCustomMeasurement: boolean;
   measurementProfileId: number | null;
+  flashSale?: {
+    salePrice: number;
+    startTime: string;
+    endTime: string;
+  } | null;
 };
 
 export async function createProduct(input: ProductEditorInput): Promise<number> {
@@ -25,6 +31,24 @@ export async function createProduct(input: ProductEditorInput): Promise<number> 
       [input.categoryId, input.title, input.slug, input.description, input.price, input.stock, input.supportsCustomMeasurement, input.measurementProfileId],
     );
     await replaceProductImagesAndColors(connection, result.insertId, input);
+    if (input.flashSale) {
+      await connection.execute(
+        `INSERT INTO flash_sales (product_id, sale_price, start_time, end_time)
+         VALUES (?, ?, ?, ?)`,
+        [
+          result.insertId,
+          input.flashSale.salePrice,
+          toSqlDateTime(input.flashSale.startTime),
+          toSqlDateTime(input.flashSale.endTime),
+        ],
+      );
+    }
+    await queueNewsletterNotification(
+      connection,
+      `new-arrival:${result.insertId}`,
+      "new_arrival",
+      result.insertId,
+    );
     await connection.commit();
     return result.insertId;
   } catch (error) {
@@ -42,17 +66,36 @@ export async function updateProduct(
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const [result] = await connection.execute<ResultSetHeader>(
+    const [existingProducts] = await connection.execute<(RowDataPacket & { id: number })[]>(
+      "SELECT id FROM products WHERE id = ? FOR UPDATE",
+      [productId],
+    );
+    if (existingProducts.length === 0) {
+      await connection.rollback();
+      return false;
+    }
+    await connection.execute(
       `UPDATE products
        SET category_id = ?, title = ?, slug = ?, description = ?, price = ?, stock = ?, supports_custom_measurement = ?, measurement_profile_id = ?
        WHERE id = ?`,
       [input.categoryId, input.title, input.slug, input.description, input.price, input.stock, input.supportsCustomMeasurement, input.measurementProfileId, productId],
     );
-    if (result.affectedRows !== 1) {
-      await connection.rollback();
-      return false;
-    }
     await replaceProductImagesAndColors(connection, productId, input);
+    if (input.flashSale !== undefined) {
+      await connection.execute("DELETE FROM flash_sales WHERE product_id = ?", [productId]);
+      if (input.flashSale) {
+        await connection.execute(
+          `INSERT INTO flash_sales (product_id, sale_price, start_time, end_time)
+           VALUES (?, ?, ?, ?)`,
+          [
+            productId,
+            input.flashSale.salePrice,
+            toSqlDateTime(input.flashSale.startTime),
+            toSqlDateTime(input.flashSale.endTime),
+          ],
+        );
+      }
+    }
     await connection.commit();
     return true;
   } catch (error) {
@@ -61,6 +104,25 @@ export async function updateProduct(
   } finally {
     connection.release();
   }
+}
+
+function toSqlDateTime(value: string): string {
+  return `${value.replace("T", " ")}:00`;
+}
+
+function getBangladeshDateTime(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}:${values.second}`;
 }
 
 async function replaceProductImagesAndColors(
@@ -115,10 +177,19 @@ export const getAllProducts = async () => {
     SELECT p.id, p.category_id, p.title, p.slug, p.description, p.price, p.stock,
       p.is_mother_child_matching AS isMotherChildMatching, p.supports_custom_measurement AS supportsCustomMeasurement,
       p.measurement_profile_id AS measurementProfileId, p.created_at, p.updated_at,
+      fs.sale_price AS flashSalePrice,
+      DATE_FORMAT(fs.start_time, '%Y-%m-%d %H:%i:%s') AS flashSaleStartTime,
+      DATE_FORMAT(fs.end_time, '%Y-%m-%d %H:%i:%s') AS flashSaleEndTime,
       c.name AS category,
       c.main_category AS mainCategory
     FROM products p
     JOIN categories c ON p.category_id = c.id
+    LEFT JOIN (
+      SELECT product_id, MAX(id) AS id
+      FROM flash_sales
+      GROUP BY product_id
+    ) latest_flash_sale ON latest_flash_sale.product_id = p.id
+    LEFT JOIN flash_sales fs ON fs.id = latest_flash_sale.id
     ORDER BY p.created_at DESC
   `);
 
@@ -149,6 +220,11 @@ export const getAllProducts = async () => {
 
     return {
       ...product, images, colors,
+      flashSale: product.flashSalePrice == null ? null : {
+        salePrice: product.flashSalePrice,
+        startTime: product.flashSaleStartTime,
+        endTime: product.flashSaleEndTime,
+      },
       standardSizes: (sizeRows as any[])
         .filter((size) => size.product_id === product.id)
         .map((size) => ({ label: size.size_label, group: size.size_group }))
@@ -411,6 +487,7 @@ export const getProductsByCategories = async (slug: string)=>{
 
 // get flash sale product .............
 export const getFlashSaleProducts = async () => {
+  const currentDateTime = getBangladeshDateTime(new Date());
   const [productRows] = await db.query(`
     SELECT p.id, p.title, p.slug, p.description, p.price AS original_price, p.stock, c.name AS category, c.main_category AS mainCategory,
           fs.sale_price, fs.start_time, fs.end_time,
@@ -424,10 +501,10 @@ export const getFlashSaleProducts = async () => {
 
     JOIN categories c  ON p.category_id = c.id
 
-    WHERE fs.start_time <= NOW()  AND fs.end_time >= NOW()
+    WHERE fs.start_time <= ? AND fs.end_time >= ?
 
     ORDER BY fs.end_time ASC
-  `);
+  `, [currentDateTime, currentDateTime]);
 
   const [imageRows] = await db.query(`
     SELECT  product_id,  image_url, sort_order  FROM product_images

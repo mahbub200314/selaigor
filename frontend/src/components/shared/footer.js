@@ -78,6 +78,9 @@ const footerData = {
 };
 
 export default function Footer() {
+  const [email, setEmail] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [content, setContent] = useState({
     socialLinks: footerData.socialLinks,
     copyrightText: footerData.copyrightText,
@@ -106,15 +109,34 @@ export default function Footer() {
     };
   }, []);
 
-  const [email, setEmail] = useState("");
+  useEffect(() => {
+    if (!feedback) return undefined;
+    const timeoutId = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(timeoutId);
+  }, [feedback]);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
+    setFeedback(null);
+    setIsSubmitting(true);
 
-    // TODO: Connect your newsletter API here.
-    console.log("Newsletter email:", email);
-
-    setEmail("");
+    try {
+      await api.post("/newsletter/subscribe", { email });
+      setEmail("");
+      setFeedback({
+        type: "success",
+        message: "Success! From now on, we’ll email you about new arrivals and flash sales.",
+      });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message:
+          error.response?.data?.message ||
+          "We could not complete your subscription. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -154,13 +176,40 @@ export default function Footer() {
 
             <button
               type="submit"
-              className="bg-[#e7bda9] px-6 py-3.5 text-xs font-bold tracking-widest text-[#171714] transition hover:bg-white"
+              disabled={isSubmitting}
+              className="bg-[#e7bda9] px-6 py-3.5 text-xs font-bold tracking-widest text-[#171714] transition hover:bg-white disabled:cursor-wait disabled:opacity-70"
             >
-              SUBSCRIBE
+              {isSubmitting ? "SUBSCRIBING..." : "SUBSCRIBE"}
             </button>
           </form>
+          {feedback?.type === "error" && (
+            <p className="text-sm text-red-300 md:col-start-2 md:ml-auto" role="alert">
+              {feedback.message}
+            </p>
+          )}
         </div>
       </div>
+
+      {feedback?.type === "success" && (
+        <div
+          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-3 border border-emerald-200/30 bg-[#20241f] p-4 text-white shadow-2xl"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-base font-bold text-white" aria-hidden="true">
+            ✓
+          </span>
+          <p className="flex-1 text-sm leading-6">{feedback.message}</p>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Close subscription confirmation"
+            className="ml-1 text-xl leading-none text-white/70 transition hover:text-white"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Main footer */}
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 md:py-16 lg:px-12">

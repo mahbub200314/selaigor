@@ -517,6 +517,14 @@ function ProductForm({
     description: product?.description || "",
     price: product?.price || "",
     stock: product?.stock || "",
+    flashSaleEnabled: Boolean(product?.flashSale),
+    flashSalePrice: product?.flashSale?.salePrice || "",
+    flashSaleStartTime: product?.flashSale?.startTime
+      ? product.flashSale.startTime.replace(" ", "T").slice(0, 16)
+      : "",
+    flashSaleEndTime: product?.flashSale?.endTime
+      ? product.flashSale.endTime.replace(" ", "T").slice(0, 16)
+      : "",
     colors: (product?.colors || [])
       .map((color) => `${color.name}|${color.code}`)
       .join("\n"),
@@ -702,6 +710,13 @@ function ProductForm({
           categoryId: Number(form.categoryId),
           price: Number(form.price),
           stock: Number(form.stock),
+          flashSale: form.flashSaleEnabled
+            ? {
+                salePrice: Number(form.flashSalePrice),
+                startTime: form.flashSaleStartTime,
+                endTime: form.flashSaleEndTime,
+              }
+            : null,
           images,
           colors: form.colors
             .split("\n")
@@ -941,6 +956,59 @@ function ProductForm({
           </label>
         </div>
 
+        <fieldset className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 sm:col-span-2">
+          <legend className="px-1.5 text-xs font-bold uppercase tracking-wider text-amber-800">
+            Flash Sale
+          </legend>
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-800">
+            <input
+              className="size-4 rounded text-amber-600 focus:ring-amber-500"
+              type="checkbox"
+              checked={form.flashSaleEnabled}
+              onChange={setField("flashSaleEnabled")}
+            />
+            <span>Include this product in a flash sale</span>
+          </label>
+          {form.flashSaleEnabled && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <label className="label">
+                Sale price (৳)
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  max={form.price || undefined}
+                  value={form.flashSalePrice}
+                  onChange={setField("flashSalePrice")}
+                  placeholder="0.00"
+                  required
+                />
+              </label>
+              <label className="label">
+                Starts at
+                <input
+                  type="datetime-local"
+                  value={form.flashSaleStartTime}
+                  onChange={setField("flashSaleStartTime")}
+                  required
+                />
+              </label>
+              <label className="label">
+                Ends at
+                <input
+                  type="datetime-local"
+                  value={form.flashSaleEndTime}
+                  onChange={setField("flashSaleEndTime")}
+                  required
+                />
+              </label>
+              <p className="text-xs text-slate-600 sm:col-span-3">
+                Sale price must be lower than the product price. The sale appears on the storefront only during this time.
+              </p>
+            </div>
+          )}
+        </fieldset>
+
         {/* Description */}
         <div className="sm:col-span-2">
           <label className="label">
@@ -1136,6 +1204,7 @@ export default function ProductsPage({
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [flashSaleFilter, setFlashSaleFilter] = useState("");
   const [sortBy, setSortBy] = useState("newest");
   const [page, setPage] = useState(1);
   const pageSize = 10;
@@ -1152,8 +1221,11 @@ export default function ProductsPage({
 
       const matchesCategory =
         !categoryFilter || String(product.category_id) === categoryFilter;
+      const matchesFlashSale =
+        !flashSaleFilter ||
+        (flashSaleFilter === "with-sale" ? Boolean(product.flashSale) : !product.flashSale);
 
-      return matchesSearch && matchesCategory;
+      return matchesSearch && matchesCategory && matchesFlashSale;
     });
 
     return filtered.sort((first, second) => {
@@ -1169,7 +1241,7 @@ export default function ProductsPage({
         Number(second.id) - Number(first.id)
       );
     });
-  }, [products, search, categoryFilter, sortBy]);
+  }, [products, search, categoryFilter, flashSaleFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -1238,7 +1310,7 @@ export default function ProductsPage({
         </div>
 
         {/* Filter Toolbar */}
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <input
             type="search"
             value={search}
@@ -1263,6 +1335,19 @@ export default function ProductsPage({
                 {category.mainCategory ? ` (${category.mainCategory})` : ""}
               </option>
             ))}
+          </select>
+
+          <select
+            value={flashSaleFilter}
+            onChange={(event) =>
+              updateFilter(setFlashSaleFilter, event.target.value)
+            }
+            aria-label="Filter by flash sale"
+            className="!mt-0 text-sm"
+          >
+            <option value="">All Flash Sale Statuses</option>
+            <option value="with-sale">Flash Sale Products</option>
+            <option value="without-sale">Without Flash Sale</option>
           </select>
 
           <select
@@ -1292,12 +1377,13 @@ export default function ProductsPage({
 
         {/* Catalog Table */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className="w-full min-w-[800px] text-left text-sm">
             <thead className="border-y border-slate-200/80 bg-slate-50/50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="py-3 px-4">Product</th>
                 <th className="px-4">Sub Category</th>
                 <th className="px-4">Price</th>
+                <th className="px-4">Flash Sale</th>
                 <th className="px-4">Stock</th>
                 <th className="px-4 text-right">Actions</th>
               </tr>
@@ -1350,6 +1436,22 @@ export default function ProductsPage({
                     {taka(item.price)}
                   </td>
 
+                  {/* Flash Sale */}
+                  <td className="px-4">
+                    {item.flashSale ? (
+                      <div>
+                        <span className="inline-flex rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                          {taka(item.flashSale.salePrice)}
+                        </span>
+                        <p className="mt-1 text-[10px] font-semibold text-amber-700">
+                          Flash Sale
+                        </p>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
+                    )}
+                  </td>
+
                   {/* Stock */}
                   <td className="px-4">
                     <span
@@ -1389,7 +1491,7 @@ export default function ProductsPage({
 
               {pageProducts.length === 0 && (
                 <tr>
-                  <td colSpan="5" className="py-12 text-center text-slate-400">
+                  <td colSpan="6" className="py-12 text-center text-slate-400">
                     No products matching your search criteria.
                   </td>
                 </tr>

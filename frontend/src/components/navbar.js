@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import api from "@/lib/axios";
+import { getAssetUrl } from "@/lib/assetUrl";
 import { getCartCount, getWishlistCount } from "@/lib/storefront";
 import {
   FiHeart,
@@ -485,7 +486,8 @@ export default function Navbar() {
                             className="object-cover"
                             fill
                             sizes="48px"
-                            src={product.images?.[0] || product.image}
+                            src={getAssetUrl(product.images?.[0] || product.image)}
+                            unoptimized
                           />
                         )}
                       </span>

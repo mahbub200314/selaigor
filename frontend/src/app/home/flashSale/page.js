@@ -13,6 +13,10 @@ async function FlashSaleContent() {
       throw new Error("Unexpected flash sale products response");
     }
 
+    if (items.length === 0) {
+      return null;
+    }
+
     products = items.map((product) => ({
       slug: product.slug,
       title: product.title,

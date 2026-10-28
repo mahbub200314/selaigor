@@ -11,6 +11,7 @@ import sizeGuideRoutes from "./routes/sizeGuideRoutes";
 import adminUserRoutes from "./routes/adminUserRoutes";
 import footerRoutes from "./routes/footerRoutes";
 import settingsRoutes from "./routes/settingsRoutes";
+import newsletterRoutes from "./routes/newsletterRoutes";
 
 const app = express();
 
@@ -34,5 +35,6 @@ app.use("/api/footer", footerRoutes);
 app.use("/api/size-guide", sizeGuideRoutes);
 app.use("/api/admin", adminUserRoutes);
 app.use("/api/settings", settingsRoutes);
+app.use("/api/newsletter", newsletterRoutes);
 
 export default app;

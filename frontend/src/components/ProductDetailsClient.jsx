@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import api from "@/lib/axios";
+import { getAssetUrl } from "@/lib/assetUrl";
 import {
   addCartItem,
   getWishlistIdentity,
@@ -286,7 +287,7 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
 
 export default function ProductDetailsClient({ product }) {
   const router = useRouter();
-  const images = product.images || [];
+  const images = (product.images || []).map(getAssetUrl);
   const [active, setActive] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [wishlist, setWishlist] = useState(false);
@@ -393,7 +394,7 @@ export default function ProductDetailsClient({ product }) {
             <div className="group border-1 border-gray-300 aspect-square  relative  overflow-hidden bg-beige" onMouseLeave={() => setLens((current) => ({ ...current, visible: false }))} onMouseMove={moveLens}>
               {images[active] ? <button aria-label="Zoom product image" className="absolute inset-0 z-[1] cursor-zoom-in" onClick={() => setZoomOpen(true)} type="button" /> : null}
               {images[active] ? (
-                <Image alt={`${product.title} image ${active + 1}`} className="object" fill priority sizes="(max-width: 1000px) 100vw, 50vw" src={images[active]} />
+                <Image alt={`${product.title} image ${active + 1}`} className="object" fill priority sizes="(max-width: 1000px) 100vw, 50vw" src={images[active]} unoptimized />
               ) : (
                 <div className="grid h-full place-items-center text-sm text-plum/50">No product image available</div>
               )}
@@ -429,7 +430,7 @@ export default function ProductDetailsClient({ product }) {
               <div className="mt-3 grid grid-cols-5 gap-2">
                 {images.map((image, index) => (
                   <button aria-label={`View image ${index + 1}`} className={`relative aspect-square overflow-hidden border-2 ${active === index ? "border-burgundy" : "border-transparent"}`} key={`${image}-${index}`} onClick={() => setActive(index)} type="button">
-                    <Image alt=""  fill sizes="120px" src={image} />
+                    <Image alt=""  fill sizes="120px" src={image} unoptimized />
                   </button>
                 ))}
               </div>

@@ -9,6 +9,7 @@ import {
   isStorefrontUserAuthenticated,
   saveCartItems,
 } from "@/lib/storefront";
+import { getAssetUrl } from "@/lib/assetUrl";
 
 const taka = (amount) => `৳${Number(amount || 0).toLocaleString("en-BD")}`;
 
@@ -63,7 +64,7 @@ export default function CartPage() {
             {items.map((item) => (
               <article className="grid gap-4 py-5 sm:grid-cols-[96px_1fr_auto] sm:items-center" key={item.key}>
                 <Link className="relative aspect-square w-24 bg-beige" href={`/products/${item.productSlug}`}>
-                  {item.image && <Image alt={item.productTitle} className="object-cover" fill sizes="96px" src={item.image} />}
+                  {item.image && <Image alt={item.productTitle} className="object-cover" fill sizes="96px" src={getAssetUrl(item.image)} unoptimized />}
                 </Link>
                 <div>
                   <Link className="font-semibold hover:text-burgundy" href={`/products/${item.productSlug}`}>{item.productTitle}</Link>

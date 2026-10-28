@@ -11,6 +11,7 @@ import {
   isStorefrontUserAuthenticated,
   toggleWishlistItem,
 } from "@/lib/storefront";
+import { getAssetUrl } from "@/lib/assetUrl";
 
 function isWithinDays(dateValue, days = 5) {
   if (!dateValue) return false;
@@ -100,7 +101,8 @@ export default function ProductCard({
         >
           {image && (
             <Image
-              src={image}
+              src={getAssetUrl(image)}
+              unoptimized
               alt={title}
               fill
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"

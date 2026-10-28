@@ -14,6 +14,7 @@ import PanelLayout from "../components/layout/PanelLayout";
 import OrdersPage from "../components/orders/OrdersPage";
 import ProductsPage from "../components/products/ProductsPage";
 import UsersPage from "../components/users/UsersPage";
+import NewsletterSubscribersPage from "../components/users/NewsletterSubscribersPage";
 import AdminProfilePage from "../components/profile/AdminProfilePage";
 import { useAdminData } from "../hooks/useAdminData";
 
@@ -150,6 +151,13 @@ export default function AdminApp() {
       "User account deleted."
     );
 
+  const removeNewsletterSubscriber = (subscriberId) =>
+    mutate(
+      `/admin/newsletter-subscribers/${subscriberId}`,
+      { method: "DELETE" },
+      "Newsletter subscriber removed."
+    );
+
   const saveCategory = (payload) =>
     mutate(
       "/categories",
@@ -281,6 +289,13 @@ export default function AdminApp() {
           users={data.users}
           changeRole={changeRole}
           deleteUser={deleteUser}
+        />
+      )}
+
+      {page === "newsletter" && isAdmin && (
+        <NewsletterSubscribersPage
+          subscribers={data.newsletterSubscribers}
+          removeSubscriber={removeNewsletterSubscriber}
         />
       )}
 

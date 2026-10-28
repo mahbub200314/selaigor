@@ -1,3 +1,5 @@
+"use client";
+
 export default function BrandLoader({ text = "Loading Selaigor collection…" }) {
   return (
     <div className="flex flex-col items-center justify-center p-8 text-center select-none">
@@ -31,4 +33,3 @@ export default function BrandLoader({ text = "Loading Selaigor collection…" })
     </div>
   );
 }
-

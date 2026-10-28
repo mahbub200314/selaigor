@@ -104,7 +104,7 @@ When accepted, the customer calling `GET /orders/my` receives `status: "accepted
 
 ### `GET /products`
 
-Public. Use to populate the product table. It returns product details, image URL array, colors, stock, price and category.
+Public. Use to populate the product table. It returns product details, image URL array, colors, stock, price and category. Products include `flashSale` when a sale is configured, with `salePrice`, `startTime`, and `endTime`.
 
 ### `GET /categories`
 
@@ -128,13 +128,20 @@ Roles: **admin, manager**. Creates a product.
   "measurementProfileId": 1,
   "colors": [
     { "name": "Blue", "code": "#1d4ed8" }
-  ]
+  ],
+  "flashSale": {
+    "salePrice": 1190,
+    "startTime": "2026-10-28T20:00",
+    "endTime": "2026-10-30T23:59"
+  }
 }
 ```
 
 `slug` is optional; if omitted, it is generated from title. It must be unique. `images` is an optional array of up to 10 image URLs (absolute `https://...` URLs or a `/...` server path). `colors` is optional, up to 20 entries.
 
 `standardSizes` is the exact list of ready sizes customers can select. Leave it as `[]` if this item has no standard size. To enable Custom Measurement, set `supportsCustomMeasurement` to `true` and send an active `measurementProfileId`. If custom measurement is disabled, use `false` and `null` respectively.
+
+`flashSale` is optional. When provided, its sale price must be greater than zero and lower than the product price, and `startTime` must be earlier than `endTime` in `YYYY-MM-DDTHH:mm` format. Omit it to create a product without a sale.
 
 ### `GET /products/measurement-profiles`
 
@@ -148,7 +155,7 @@ Response:
 
 ### `PATCH /products/:id`
 
-Roles: **admin, manager**. Sends the complete product body using the same fields as create. Any supplied `images` and `colors` replace the current lists.
+Roles: **admin, manager**. Sends the complete product body using the same fields as create. Any supplied `images` and `colors` replace the current lists. Supply `flashSale: null` to remove the product's sale, or provide a sale object to replace its current sale; omitting `flashSale` leaves the existing sale unchanged.
 
 ```json
 {
@@ -201,10 +208,14 @@ Role: **admin**. Deletes a customer or manager. It cannot delete admins or the c
 4. On an order screen, show `transactionId`, `paymentNumber`, amount and items. After manually checking bKash, call `PATCH /orders/admin/:id` with `accepted` or `rejected`.
 5. Refresh the order list after every mutation. Handle `401` by logging out; handle `403` by showing “You do not have permission”; handle `409` by showing the API message.
 
-## Database migration
+## Newsletter subscriptions
 
-No new database migration is required for these endpoints. The current `users`, `products`, `product_images`, `product_colors`, `orders`, and `order_items` tables are used. If this project has not been migrated yet, run from `backend`:
+The public `POST /newsletter/subscribe` endpoint accepts `{ "email": "customer@example.com" }`. Admins can view and remove subscribers in the Subscribers panel, backed by `GET /admin/newsletter-subscribers` and `DELETE /admin/newsletter-subscribers/:id`. The backend sends no more than one daily digest per subscriber, and sends nothing on days without new products or active flash sales. Digest emails show product images, prices, and links.
+
+Run the backend database migrations before deploying this feature:
 
 ```bash
 npm run migrate
 ```
+
+The backend needs `SMTP_EMAIL`, `SMTP_APP_PASSWORD`, and `FRONTEND_URL` to send notifications. Set `BACKEND_PUBLIC_URL` to the public backend origin without `/api` (for example `https://api.example.com`) so email images load. Render deployments use `RENDER_EXTERNAL_URL` automatically when `BACKEND_PUBLIC_URL` is unset. Without a public backend URL, emails still send but product images cannot load.

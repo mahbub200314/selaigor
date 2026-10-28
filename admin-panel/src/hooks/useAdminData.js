@@ -14,6 +14,7 @@ export function useAdminData(session, onUnauthorized) {
     categories: [],
     profiles: [],
     users: [],
+    newsletterSubscribers: [],
     heroSlides: [],
     howItWorks: null,
     footer: null,
@@ -44,16 +45,17 @@ export function useAdminData(session, onUnauthorized) {
               request(session.token, "/how-it-works"),
               request(session.token, "/footer"),
               request(session.token, "/admin/users"),
+              request(session.token, "/admin/newsletter-subscribers"),
               request(session.token, "/admin/profile").catch(() => ({ data: null })),
             ])
-          : Promise.resolve([null, null, null, null, null]);
+          : Promise.resolve([null, null, null, null, null, null]);
 
       const [baseResults, adminResults] = await Promise.all([
         Promise.all(jobs),
         adminJobs,
       ]);
       const [ordersRes, productsRes, categoriesRes, profilesRes] = baseResults;
-      const [heroRes, howItWorksRes, footerRes, usersRes, profileRes] = adminResults;
+      const [heroRes, howItWorksRes, footerRes, usersRes, subscribersRes, profileRes] = adminResults;
 
       /*
        * Configuration content and account management are admin-only.
@@ -65,6 +67,7 @@ export function useAdminData(session, onUnauthorized) {
         categories: categoriesRes.data || [],
         profiles: profilesRes.data || [],
         users: usersRes?.data || [],
+        newsletterSubscribers: subscribersRes?.data || [],
         heroSlides: heroRes?.data || [],
         howItWorks: howItWorksRes?.data || null,
         footer: footerRes?.data || null,

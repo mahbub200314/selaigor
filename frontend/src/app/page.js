@@ -12,6 +12,7 @@ import HeroSkeleton from "@/components/loading/HeroSkeleton";
 import HomeSkeleton from "@/components/loading/HomeSkeleton";
 import ProductGridSkeleton from "@/components/loading/ProductGridSkeleton";
 import { connection } from "next/server";
+import FlashSale from "./home/flashSale/page";
 
 async function HomeContent() {
   await connection();
@@ -21,7 +22,7 @@ async function HomeContent() {
       <Suspense fallback={<HeroSkeleton />}>
         <Hero />
       </Suspense>
-
+      <FlashSale/>
       <CategoriesPage />
       <NewArrivals />
       <WomenCollection />

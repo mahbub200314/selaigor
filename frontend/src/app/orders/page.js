@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import api from "@/lib/axios";
+import { getAssetUrl } from "@/lib/assetUrl";
 
 const taka = (amount) => `৳${Number(amount || 0).toLocaleString("en-BD")}`;
 
@@ -93,7 +94,7 @@ export default function OrdersPage() {
               {order.items.map((item) => (
                 <div className="flex gap-3 py-3" key={item.id}>
                   <div className="relative size-16 shrink-0 bg-beige">
-                    {item.image && <Image alt={item.title} className="object-cover" fill sizes="64px" src={item.image} />}
+                    {item.image && <Image alt={item.title} className="object-cover" fill sizes="64px" src={getAssetUrl(item.image)} unoptimized />}
                   </div>
                   <div className="flex-1 text-sm">
                     <Link className="font-semibold hover:text-burgundy" href={`/products/${item.slug}`}>{item.title}</Link>
