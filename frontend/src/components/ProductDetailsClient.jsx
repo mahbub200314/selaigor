@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import api from "@/lib/axios";
 import { getAssetUrl } from "@/lib/assetUrl";
@@ -12,8 +13,15 @@ import {
   isStorefrontUserAuthenticated,
   toggleWishlistItem,
 } from "@/lib/storefront";
-import { FiHeart, FiMinus, FiPlus, FiTruck, 
-  FiX, FiZoomIn, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import {
+  FiHeart,
+  FiMinus,
+  FiPlus,
+  FiTruck,
+  FiX,
+  FiChevronLeft,
+  FiChevronRight,
+} from "react-icons/fi";
 
 const taka = (amount) => `৳${Number(amount || 0).toLocaleString("en-BD")}`;
 
@@ -27,20 +35,6 @@ function Dialog({ children, onClose, title }) {
           </button>
         </div>
         {children}
-      </div>
-    </div>
-  );
-}
-
-function ImageZoomDialog({ image, title, onClose }) {
-  if (!image) return null;
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-plum/80 p-4" role="dialog" aria-label={`${title} image zoom`} aria-modal="true" onClick={onClose}>
-      <div className="relative max-h-[92vh] w-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
-        <button aria-label="Close zoomed image" className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-white text-plum shadow" onClick={onClose} type="button">
-          <FiX />
-        </button>
-        <img alt={`${title} enlarged`} className="max-h-[92vh] w-full object-contain" src={image} />
       </div>
     </div>
   );
@@ -292,12 +286,20 @@ export default function ProductDetailsClient({ product }) {
   const [quantity, setQuantity] = useState(1);
   const [wishlist, setWishlist] = useState(false);
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0] || null);
-  const [zoomOpen, setZoomOpen] = useState(false);
-  const [lens, setLens] = useState({ visible: false, x: 50, y: 50 });
+  const [mobileZoom, setMobileZoom] = useState({ active: false, x: 50, y: 50 });
+  const [lens, setLens] = useState({
+    visible: false,
+    x: 0,
+    y: 0,
+    backgroundSize: "",
+    backgroundPosition: "",
+    size: 176,
+  });
   const [checkoutIntent, setCheckoutIntent] = useState("cart");
   const [sizeGuide, setSizeGuide] = useState(false);
   const [sizeSelection, setSizeSelection] = useState(false);
   const [notice, setNotice] = useState("");
+  const touchStart = useRef(null);
   const price = Number(product.price);
   const sale = product.discount_price && Number(product.discount_price) < price ? Number(product.discount_price) : null;
   const stock = Number(product.stock || 0);
@@ -322,6 +324,11 @@ export default function ProductDetailsClient({ product }) {
       window.removeEventListener("auth:logged-out", syncWishlist);
     };
   }, [product]);
+
+  useEffect(() => {
+    setMobileZoom((current) => ({ ...current, active: false }));
+    setLens((current) => ({ ...current, visible: false }));
+  }, [active]);
 
   function beginCheckout(intent) {
     if (!isStorefrontUserAuthenticated()) {
@@ -374,63 +381,149 @@ export default function ProductDetailsClient({ product }) {
   }
 
   function moveLens(event) {
+    const image = event.target.closest("[data-product-image]");
+    if (!image) {
+      setLens((current) => current.visible ? { ...current, visible: false } : current);
+      return;
+    }
+    if (!image.naturalWidth || !image.naturalHeight) return;
+
     const bounds = event.currentTarget.getBoundingClientRect();
+    const lensSize = event.currentTarget.querySelector("[data-zoom-lens]")?.getBoundingClientRect().width || 176;
+    const x = Math.max(0, Math.min(bounds.width, event.clientX - bounds.left));
+    const y = Math.max(0, Math.min(bounds.height, event.clientY - bounds.top));
+    const scale = Math.min(bounds.width / image.naturalWidth, bounds.height / image.naturalHeight);
+    const imageWidth = image.naturalWidth * scale;
+    const imageHeight = image.naturalHeight * scale;
+    const imageLeft = (bounds.width - imageWidth) / 2;
+    const imageTop = (bounds.height - imageHeight) / 2;
+    const magnification = 2.5;
+
     setLens({
       visible: true,
-      x: Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100)),
-      y: Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100)),
+      x,
+      y,
+      size: lensSize,
+      backgroundSize: `${imageWidth * magnification}px ${imageHeight * magnification}px`,
+      backgroundPosition: `${lensSize / 2 - (x - imageLeft) * magnification}px ${lensSize / 2 - (y - imageTop) * magnification}px`,
     });
+  }
+
+  function handleImageClick(event) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setMobileZoom((current) => current.active
+      ? { ...current, active: false }
+      : {
+          active: true,
+          x: ((event.clientX - bounds.left) / bounds.width) * 100,
+          y: ((event.clientY - bounds.top) / bounds.height) * 100,
+        });
+  }
+
+  function handleGalleryTouchStart(event) {
+    if (mobileZoom.active) return;
+    touchStart.current = event.touches[0]?.clientX ?? null;
+  }
+
+  function handleGalleryTouchEnd(event) {
+    if (touchStart.current === null) return;
+
+    const distance = event.changedTouches[0].clientX - touchStart.current;
+    touchStart.current = null;
+    if (Math.abs(distance) < 48 || images.length < 2) return;
+
+    setMobileZoom((current) => ({ ...current, active: false }));
+    setActive((current) => (
+      distance < 0
+        ? (current + 1) % images.length
+        : (current - 1 + images.length) % images.length
+    ));
   }
 
   return (
     <main className="min-h-screen bg-cream pb-16">
-      <header className="border-y border-plum/10 bg-beige/35 px-4 py-10 text-center sm:py-14">
-        <p className="text-xs font-bold tracking-[.22em] text-rose-gold uppercase">Home / Shop / {product.category || "Product"}</p>
-        <h1 className="mt-3 font-serif text-4xl font-semibold text-plum sm:text-5xl">Product Details</h1>
-      </header>
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10 lg:py-16">
-        <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
-          <div className="lg:sticky lg:top-28 lg:self-start">
-            <div className="group border-1 border-gray-300 aspect-square  relative  overflow-hidden bg-beige" onMouseLeave={() => setLens((current) => ({ ...current, visible: false }))} onMouseMove={moveLens}>
-              {images[active] ? <button aria-label="Zoom product image" className="absolute inset-0 z-[1] cursor-zoom-in" onClick={() => setZoomOpen(true)} type="button" /> : null}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 border-b border-plum/10 py-5 text-xs text-plum/55 sm:text-sm">
+          <Link className="transition hover:text-burgundy" href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <Link className="transition hover:text-burgundy" href="/shop">Shop</Link>
+          <span aria-hidden="true">/</span>
+          <span className="truncate text-plum/80">{product.category || "Product"}</span>
+        </nav>
+        <div className="grid gap-8 py-7 sm:py-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(24rem,.95fr)] lg:gap-16 lg:py-12">
+          <div className="lg:sticky lg:top-8 lg:self-start">
+            <div
+              className="relative aspect-[4/5] overflow-hidden bg-beige/70"
+              onMouseLeave={() => setLens((current) => ({ ...current, visible: false }))}
+              onMouseMove={moveLens}
+              onTouchEnd={handleGalleryTouchEnd}
+              onTouchStart={handleGalleryTouchStart}
+            >
               {images[active] ? (
-                <Image alt={`${product.title} image ${active + 1}`} className="object" fill priority sizes="(max-width: 1000px) 100vw, 50vw" src={images[active]} unoptimized />
+                <Image
+                  alt={`${product.title} image ${active + 1}`}
+                  className="pointer-events-none touch-pan-y object-contain transition-transform duration-300 ease-out lg:pointer-events-auto lg:cursor-none"
+                  data-product-image
+                  fill
+                  priority
+                  sizes="(max-width: 1000px) 100vw, 50vw"
+                  src={images[active]}
+                  style={{
+                    transform: mobileZoom.active ? "scale(2.4)" : "scale(1)",
+                    transformOrigin: `${mobileZoom.x}% ${mobileZoom.y}%`,
+                  }}
+                  unoptimized
+                />
               ) : (
                 <div className="grid h-full place-items-center text-sm text-plum/50">No product image available</div>
               )}
-              {images[active] && lens.visible && (
+              {images[active] && (
+                <button
+                  aria-label={mobileZoom.active ? "Zoom out product image" : "Zoom in on product image"}
+                  aria-pressed={mobileZoom.active}
+                  className="absolute inset-0 z-[1] touch-pan-y lg:hidden"
+                  onClick={handleImageClick}
+                  type="button"
+                />
+              )}
+              {images[active] && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute z-[3] size-40 rounded-full border-2 border-white shadow-[0_4px_18px_rgba(0,0,0,.35)]"
+                  className={`pointer-events-none absolute z-[3] size-44 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/75 bg-no-repeat shadow-[0_2px_8px_rgba(0,0,0,.2)] transition-opacity duration-100 sm:size-52 ${lens.visible ? "opacity-100" : "opacity-0"}`}
+                  data-zoom-lens
                   style={{
-                    left: `${lens.x}%`,
-                    top: `${lens.y}%`,
-                    transform: "translate(-50%, -50%)",
-                    backgroundImage: `url(${images[active]})`,
-                    backgroundPosition: `${lens.x}% ${lens.y}%`,
-                    backgroundSize: "250%",
+                    left: `${lens.x}px`,
+                    top: `${lens.y}px`,
+                    backgroundImage: `url("${images[active]}")`,
+                    backgroundSize: lens.backgroundSize,
+                    backgroundPosition: lens.backgroundPosition,
                   }}
                 />
               )}
               {images.length > 1 && (
                 <>
-                  <button aria-label="Previous image" className="absolute left-3 top-1/2 z-[4] grid size-10 -translate-y-1/2 place-items-center bg-white/90 shadow" onClick={() => setActive((active - 1 + images.length) % images.length)} type="button">
+                  <button aria-label="Previous image" className="absolute left-3 top-1/2 z-[4] hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow transition hover:bg-white sm:grid" onClick={() => setActive((active - 1 + images.length) % images.length)} type="button">
                     <FiChevronLeft />
                   </button>
-                  <button aria-label="Next image" className="absolute right-3 top-1/2 z-[4] grid size-10 -translate-y-1/2 place-items-center bg-white/90 shadow" onClick={() => setActive((active + 1) % images.length)} type="button">
+                  <button aria-label="Next image" className="absolute right-3 top-1/2 z-[4] hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow transition hover:bg-white sm:grid" onClick={() => setActive((active + 1) % images.length)} type="button">
                     <FiChevronRight />
                   </button>
                 </>
               )}
-              <button aria-label="Zoom product image" className="absolute bottom-4 right-4 z-[4] grid size-10 place-items-center rounded-full bg-white/90 shadow" onClick={() => setZoomOpen(true)} type="button">
-                <FiZoomIn />
-              </button>
+              {sale && <span className="absolute left-4 top-4 z-[2] bg-burgundy px-3 py-2 text-[10px] font-bold tracking-[.16em] text-cream uppercase">{Math.round((1 - sale / price) * 100)}% off</span>}
             </div>
+            {images[active] && (
+              <p className="mt-2 text-center text-[11px] text-plum/55 sm:hidden">
+                {mobileZoom.active
+                  ? "Tap image to zoom out"
+                  : `Tap image to zoom${images.length > 1 ? " · Swipe to browse" : ""}`}
+              </p>
+            )}
             {images.length > 1 && (
-              <div className="mt-3 grid grid-cols-5 gap-2">
+              <div className="mt-3 grid grid-cols-5 gap-2 sm:mt-4 sm:gap-3">
                 {images.map((image, index) => (
-                  <button aria-label={`View image ${index + 1}`} className={`relative aspect-square overflow-hidden border-2 ${active === index ? "border-burgundy" : "border-transparent"}`} key={`${image}-${index}`} onClick={() => setActive(index)} type="button">
-                    <Image alt=""  fill sizes="120px" src={image} unoptimized />
+                  <button aria-label={`View image ${index + 1}`} aria-pressed={active === index} className={`relative aspect-square overflow-hidden bg-beige/60 transition ${active === index ? "ring-2 ring-burgundy ring-offset-2 ring-offset-cream" : "opacity-70 hover:opacity-100"}`} key={`${image}-${index}`} onClick={() => setActive(index)} type="button">
+                    <Image alt="" className="object-contain p-1" fill sizes="120px" src={image} unoptimized />
                   </button>
                 ))}
               </div>
@@ -441,17 +534,18 @@ export default function ProductDetailsClient({ product }) {
               </a>
             )}
           </div>
-          <section>
-            <p className="text-xs font-semibold tracking-[.2em] text-rose-gold uppercase">{product.category}</p>
-            <h1 className="mt-3 font-serif text-3xl font-semibold text-plum sm:text-4xl">{product.title}</h1>
-            <div className="mt-5 flex items-baseline gap-3">
+          <section className="lg:pt-3">
+            <p className="text-xs font-bold tracking-[.22em] text-rose-gold uppercase">{product.category || "Selaigor collection"}</p>
+            <h1 className="mt-3 font-serif text-3xl font-semibold leading-tight text-plum sm:text-4xl">{product.title}</h1>
+            <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2 border-b border-plum/10 pb-6">
               <p className="text-2xl font-semibold text-burgundy">{taka(sale || price)}</p>
               {sale && (
                 <>
-                  <del className="text-sm text-plum/50">{taka(price)}</del>
-                  <span className="bg-beige px-2 py-1 text-xs font-bold text-burgundy">{Math.round((1 - sale / price) * 100)}% OFF</span>
+                  <del className="text-sm text-plum/45">{taka(price)}</del>
+                  <span className="text-xs font-bold tracking-wide text-burgundy">{Math.round((1 - sale / price) * 100)}% OFF</span>
                 </>
               )}
+              <span className={`basis-full text-xs font-medium ${stock > 0 ? "text-emerald-800" : "text-burgundy"}`}>{stock > 0 ? "In stock — ready to ship" : "Currently unavailable"}</span>
             </div>
             {product.colors?.length > 0 && (
               <div className="mt-7">
@@ -496,14 +590,14 @@ export default function ProductDetailsClient({ product }) {
               </div>
             </div>
             <div className="mt-6 grid grid-cols-[1fr_auto] gap-3">
-              <button className="border border-burgundy px-4 py-4 text-sm font-bold text-burgundy uppercase disabled:opacity-40" disabled={!stock} onClick={() => beginCheckout("cart")} type="button">
+              <button className="border border-burgundy px-4 py-4 text-sm font-bold tracking-[.08em] text-burgundy uppercase transition hover:bg-burgundy hover:text-cream disabled:opacity-40" disabled={!stock} onClick={() => beginCheckout("cart")} type="button">
                 Add to cart
               </button>
               <button aria-label={wishlist ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={wishlist} className={`grid size-14 place-items-center border ${wishlist ? "border-burgundy bg-burgundy text-cream" : "border-plum/20"}`} onClick={toggleFavorite} type="button">
                 <FiHeart fill={wishlist ? "currentColor" : "none"} />
               </button>
             </div>
-            <button className="mt-3 w-full bg-burgundy px-4 py-4 text-sm font-bold tracking-[.1em] text-cream uppercase disabled:opacity-40" disabled={!stock} onClick={() => beginCheckout("buy")} type="button">
+            <button className="mt-3 w-full bg-burgundy px-4 py-4 text-sm font-bold tracking-[.1em] text-cream uppercase transition hover:bg-plum disabled:opacity-40" disabled={!stock} onClick={() => beginCheckout("buy")} type="button">
               Buy now
             </button>
             {notice && <p className="mt-3 bg-beige p-3 text-sm font-medium">{notice}</p>}
@@ -535,7 +629,6 @@ export default function ProductDetailsClient({ product }) {
           </section>
         </div>
       </div>
-      {zoomOpen && <ImageZoomDialog image={images[active]} onClose={() => setZoomOpen(false)} title={product.title} />}
       {sizeGuide && <SizeGuide chart={product.size_chart} onClose={() => setSizeGuide(false)} />}
       {sizeSelection && <SizeSelection checkoutIntent={checkoutIntent} onClose={() => setSizeSelection(false)} onSaved={completeSelection} product={product} quantity={quantity} selectedColor={selectedColor} />}
     </main>
