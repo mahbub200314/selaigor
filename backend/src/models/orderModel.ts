@@ -23,6 +23,8 @@ export type NewOrderItem = {
 type ProductRow = RowDataPacket & {
   id: number;
   title: string;
+  category: string;
+  garment_type: "top" | "bottom" | "one_piece" | "set" | "other";
   slug: string;
   price: string | number;
   stock: number;
@@ -32,13 +34,52 @@ type ProductRow = RowDataPacket & {
   measurement_profile_id: number | null;
 };
 
+function getGarmentType(product: ProductRow): "bottom" | "top" | "one-piece" | "set" | "general" {
+  if (product.garment_type === "bottom") return "bottom";
+  if (product.garment_type === "top") return "top";
+  if (product.garment_type === "one_piece") return "one-piece";
+  if (product.garment_type === "set") return "set";
+  if (product.garment_type === "other") return "general";
+
+  const text = `${product.category} ${product.title}`.toLowerCase();
+  if (/\b(set|co-?ord|three[-\s]?piece|salwar\s+kameez|shalwar\s+kameez|matching)\b/.test(text)) return "set";
+  if (/\b(pants?|trousers?|jeans|leggings?|pajamas?|bottoms?|salwar)\b/.test(text)) return "bottom";
+  if (/\b(tops?|shirts?|blouses?|kurtis?|kameez|panjabis?|jackets?|outerwear)\b/.test(text)) return "top";
+  if (/\b(dresses?|frocks?|gowns?|sarees?|one[-\s]?piece)\b/.test(text)) return "one-piece";
+  return "general";
+}
+
+function getRequiredMeasurementKeys(
+  fields: Array<{ field_key: string; is_required: number }>,
+  garmentType: ReturnType<typeof getGarmentType>,
+): string[] {
+  if (garmentType === "bottom") {
+    return fields
+      .map((field) => field.field_key)
+      .filter((key) => ["waist", "hip", "pant_length"].includes(key));
+  }
+  if (garmentType === "set") {
+    return fields
+      .filter((field) => field.is_required || field.field_key === "pant_length")
+      .map((field) => field.field_key);
+  }
+  return fields
+    .filter((field) => field.is_required && (garmentType === "general" || field.field_key !== "pant_length"))
+    .map((field) => field.field_key);
+}
+
 type OrderRow = RowDataPacket & {
   id: number;
   user_id: number;
   customer_name: string;
   contact_phone: string;
   delivery_address: string;
+  delivery_division: string | null;
+  delivery_district: string | null;
+  delivery_locality: string | null;
+  delivery_charge: string | number;
   payment_number: string;
+  sender_bkash_number: string | null;
   transaction_id: string;
   total_amount: string | number;
   status: "pending" | "accepted" | "rejected";
@@ -111,7 +152,12 @@ function presentOrder(
     customerName: row.customer_name,
     phone: row.contact_phone,
     deliveryAddress: row.delivery_address,
+    deliveryDivision: row.delivery_division,
+    deliveryDistrict: row.delivery_district,
+    deliveryLocality: row.delivery_locality,
+    deliveryCharge: Number(row.delivery_charge),
     paymentNumber: row.payment_number,
+    senderNumber: row.sender_bkash_number,
     transactionId: row.transaction_id,
     totalAmount: Number(row.total_amount),
     status: row.status,
@@ -126,12 +172,35 @@ export async function createOrder(input: {
   userId: number;
   phone: string;
   address: string;
+  division: string;
+  district: string;
+  locality: string;
+  expectedDeliveryCharge: number;
+  senderNumber: string;
   transactionId: string;
   items: NewOrderItem[];
 }) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
+    const [deliveryAreas] = await connection.execute<
+      Array<RowDataPacket & { delivery_charge: string | number }>
+    >(
+      `SELECT delivery_charge
+       FROM delivery_areas
+       WHERE division = ? AND district = ? AND is_available = 1
+         AND delivery_charge IS NOT NULL
+       FOR UPDATE`,
+      [input.division, input.district],
+    );
+    if (!deliveryAreas.length) {
+      throw new Error("Delivery is not available in the selected area. Please choose another district.");
+    }
+    const deliveryCharge = Number(deliveryAreas[0].delivery_charge);
+    if (deliveryCharge !== input.expectedDeliveryCharge) {
+      throw new Error("The delivery charge has changed. Please review the updated order total before submitting.");
+    }
+
     const orderItems: Array<{
       product: ProductRow;
       item: NewOrderItem;
@@ -141,7 +210,7 @@ export async function createOrder(input: {
 
     for (const item of input.items) {
       const [products] = await connection.query<ProductRow[]>(
-        `SELECT p.id, p.title, p.slug, p.price, p.stock,
+        `SELECT p.id, p.title, c.name AS category, p.garment_type, p.slug, p.price, p.stock,
                 p.supports_custom_measurement, p.measurement_profile_id,
                 (SELECT fs.sale_price
                  FROM flash_sales fs
@@ -156,6 +225,7 @@ export async function createOrder(input: {
                  ORDER BY pi.sort_order ASC
                  LIMIT 1) AS image_url
          FROM products p
+         JOIN categories c ON c.id = p.category_id
          WHERE p.id = ?
          FOR UPDATE`,
         [item.productId],
@@ -184,12 +254,15 @@ export async function createOrder(input: {
           throw new Error(`Custom measurement is not available for ${product.title}.`);
         }
         const [requiredFields] = await connection.query<RowDataPacket[]>(
-          `SELECT field_key FROM measurement_profile_fields
-           WHERE profile_id = ? AND is_required = 1`,
+          `SELECT field_key, is_required FROM measurement_profile_fields
+           WHERE profile_id = ?`,
           [product.measurement_profile_id],
         );
-        const missing = requiredFields
-          .map((field) => String(field.field_key))
+        const fields = requiredFields.map((field) => ({
+          field_key: String(field.field_key),
+          is_required: Number(field.is_required),
+        }));
+        const missing = getRequiredMeasurementKeys(fields, getGarmentType(product))
           .filter((key) => {
             const value = Number(item.selection.measurements?.[key]);
             return !Number.isFinite(value) || value <= 0;
@@ -228,16 +301,23 @@ export async function createOrder(input: {
 
     const [orderResult] = await connection.execute<ResultSetHeader>(
       `INSERT INTO orders
-        (user_id, contact_phone, delivery_address, payment_number,
-         transaction_id, total_amount, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+        (user_id, contact_phone, delivery_address, delivery_division,
+         delivery_district, delivery_locality, payment_number,
+         sender_bkash_number, transaction_id, total_amount,
+         delivery_charge, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
       [
         input.userId,
         input.phone,
         input.address,
+        input.division,
+        input.district,
+        input.locality,
         BKASH_PAYMENT_NUMBER,
+        input.senderNumber,
         input.transactionId,
-        total,
+        total + deliveryCharge,
+        deliveryCharge,
       ],
     );
 
@@ -263,7 +343,11 @@ export async function createOrder(input: {
     }
 
     await connection.commit();
-    return { id: orderResult.insertId, totalAmount: total };
+    return {
+      id: orderResult.insertId,
+      totalAmount: total + deliveryCharge,
+      deliveryCharge,
+    };
   } catch (error) {
     await connection.rollback();
     throw error;

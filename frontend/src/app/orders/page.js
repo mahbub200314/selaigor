@@ -123,10 +123,12 @@ export default function OrdersPage() {
             <div className="mt-4 grid gap-2 border-t border-plum/10 pt-4 text-sm sm:grid-cols-2">
               <p><span className="text-plum/60">Contact:</span> {order.phone}</p>
               <p><span className="text-plum/60">bKash TxID:</span> {order.transactionId}</p>
+              <p><span className="text-plum/60">Payment sent from:</span> {order.senderNumber || "Not recorded"}</p>
               <p className="sm:col-span-2"><span className="text-plum/60">Delivery:</span> {order.deliveryAddress}</p>
+              <p><span className="text-plum/60">Delivery charge:</span> {taka(order.deliveryCharge)}</p>
               {order.adminNote && <p className="text-burgundy sm:col-span-2"><span className="text-plum/60">Admin note:</span> {order.adminNote}</p>}
             </div>
-            <p className="mt-4 text-right text-lg font-bold">Total: {taka(order.totalAmount)}</p>
+            <p className="mt-4 text-right text-lg font-bold">Total (including delivery): {taka(order.totalAmount)}</p>
           </article>
         ))}
       </div>

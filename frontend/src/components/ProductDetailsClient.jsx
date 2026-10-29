@@ -25,6 +25,53 @@ import {
 
 const taka = (amount) => `৳${Number(amount || 0).toLocaleString("en-BD")}`;
 
+const measurementLabelsBn = {
+  age: "বয়স",
+  armhole: "হাতার গোল মাপ",
+  bust: "বুকের মাপ",
+  chest: "বুকের মাপ",
+  dress_length: "পোশাকের দৈর্ঘ্য",
+  height: "উচ্চতা",
+  hip: "নিতম্বের মাপ",
+  kameez_length: "কামিজের দৈর্ঘ্য",
+  pant_length: "প্যান্টের দৈর্ঘ্য",
+  shoulder: "কাঁধের মাপ",
+  sleeve_length: "হাতার দৈর্ঘ্য",
+  waist: "কোমরের মাপ",
+  weight: "ওজন",
+  wrist: "কবজির মাপ",
+};
+
+function getGarmentType(product) {
+  const configuredType = {
+    bottom: "bottom",
+    other: "general",
+    one_piece: "one-piece",
+    set: "set",
+    top: "top",
+  }[product.garment_type];
+  if (configuredType) return configuredType;
+
+  const text = `${product.category || ""} ${product.title || ""}`.toLowerCase();
+  if (/\b(set|co-?ord|three[-\s]?piece|salwar\s+kameez|shalwar\s+kameez|matching)\b/.test(text)) return "set";
+  if (/\b(pants?|trousers?|jeans|leggings?|pajamas?|bottoms?|salwar)\b/.test(text)) return "bottom";
+  if (/\b(tops?|shirts?|blouses?|kurtis?|kameez|panjabis?|jackets?|outerwear)\b/.test(text)) return "top";
+  if (/\b(dresses?|frocks?|gowns?|sarees?|one[-\s]?piece)\b/.test(text)) return "one-piece";
+  return "general";
+}
+
+function getRequiredMeasurementFields(fields, garmentType) {
+  if (garmentType === "bottom") {
+    return fields.filter((field) => ["waist", "hip", "pant_length"].includes(field.field_key));
+  }
+  if (garmentType === "set") {
+    return fields.filter((field) => field.is_required || field.field_key === "pant_length");
+  }
+  return fields.filter((field) => (
+    field.is_required && (garmentType === "general" || field.field_key !== "pant_length")
+  ));
+}
+
 function Dialog({ children, onClose, title }) {
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-plum/55 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label={title}>
@@ -87,6 +134,25 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
   const [error, setError] = useState("");
   const profile = product.measurement_profile;
   const customAvailable = Boolean(product.supports_custom_measurement && profile);
+  const garmentType = getGarmentType(product);
+  const visibleMeasurementFields = profile?.fields?.filter((field) => (
+    garmentType !== "bottom" || ["height", "weight", "age", "waist", "hip", "pant_length"].includes(field.field_key)
+  )).filter((field) => (
+    garmentType !== "top" && garmentType !== "one-piece"
+      ? true
+      : field.field_key !== "pant_length"
+  )) || [];
+  const requiredMeasurementFields = getRequiredMeasurementFields(visibleMeasurementFields, garmentType);
+  const measurementsComplete = requiredMeasurementFields.every((field) => {
+    const value = Number(measurements[field.field_key]);
+    return Number.isFinite(value) && value > 0;
+  }) && visibleMeasurementFields.every((field) => {
+    const value = measurements[field.field_key];
+    return value === undefined || value === "" || (Number.isFinite(Number(value)) && Number(value) > 0);
+  });
+  const canContinue = confirmed &&
+    (type === "standard" ? Boolean(size) : measurementsComplete) &&
+    !uploadingPhoto;
 
   useEffect(() => {
     if (!referencePhoto) {
@@ -128,6 +194,9 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
   async function submit() {
     if (!confirmed) return setError("Please confirm that your measurements are correct.");
     if (type === "standard" && !size) return setError("Please select a size.");
+    if (type === "custom" && !measurementsComplete) {
+      return setError("Please complete all required measurements with valid values.");
+    }
     setError("");
 
     let referencePhotoUrl;
@@ -227,9 +296,11 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
             </button>
           </div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {profile.fields.map((field) => (
+            {visibleMeasurementFields.map((field) => (
               <label className="text-sm font-semibold text-plum" key={field.field_key}>
-                {field.label}{field.is_required ? " *" : ""}
+                {field.label.replace(/\s*\(optional\)/i, "")}
+                {measurementLabelsBn[field.field_key] ? ` / ${measurementLabelsBn[field.field_key]}` : ""}
+                {requiredMeasurementFields.includes(field) ? " *" : " (ঐচ্ছিক)"}
                 <div className="mt-2 flex border border-plum/20 bg-white">
                   <input
                     className="min-w-0 flex-1 px-3 py-3 outline-none"
@@ -272,7 +343,7 @@ function SizeSelection({ product, quantity, selectedColor, checkoutIntent, onClo
         I confirm that the measurements I provided are correct.
       </label>
       {error && <p className="mt-3 text-sm font-medium text-burgundy">{error}</p>}
-      <button className="mt-5 w-full bg-burgundy px-5 py-4 text-sm font-bold tracking-[.1em] text-cream uppercase disabled:cursor-wait disabled:opacity-60" disabled={uploadingPhoto} onClick={submit} type="button">
+      <button className="mt-5 w-full bg-burgundy px-5 py-4 text-sm font-bold tracking-[.1em] text-cream uppercase transition disabled:cursor-not-allowed disabled:opacity-40" disabled={!canContinue} onClick={submit} type="button">
         {uploadingPhoto ? "Uploading photo..." : "Continue"}
       </button>
     </Dialog>

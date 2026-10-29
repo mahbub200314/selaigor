@@ -12,6 +12,10 @@ function makeSlug(value: string): string {
   return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+function isGarmentType(value: unknown): value is ProductEditorInput["garmentType"] {
+  return value === "top" || value === "bottom" || value === "one_piece" || value === "set" || value === "other";
+}
+
 function isValidFlashSaleDateTime(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) return false;
@@ -31,6 +35,9 @@ function parseProductEditorInput(body: unknown): ProductEditorInput | null {
   const price = Number(source.price);
   const stock = Number(source.stock);
   const description = typeof source.description === "string" ? source.description.trim() || null : null;
+  const fabricInformation = typeof source.fabricInformation === "string" ? source.fabricInformation.trim() || null : null;
+  const deliveryInformation = typeof source.deliveryInformation === "string" ? source.deliveryInformation.trim() || null : null;
+  const garmentType = source.garmentType;
   const images = Array.isArray(source.images) ? source.images.filter((value): value is string => typeof value === "string" && /^https?:\/\/\S+|^\/\S+/.test(value) && value.length <= 1000).map((value) => value.trim()) : [];
   const colors = Array.isArray(source.colors) ? source.colors.flatMap((value) => {
     if (!value || typeof value !== "object") return [];
@@ -69,8 +76,8 @@ function parseProductEditorInput(body: unknown): ProductEditorInput | null {
       return null;
     }
   }
-  if (!Number.isInteger(categoryId) || categoryId < 1 || title.length < 2 || title.length > 200 || !slug || slug.length > 200 || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0 || images.length > 10 || colors.length > 20 || standardSizes.length > 30 || (measurementProfileId !== null && (!Number.isInteger(measurementProfileId) || measurementProfileId < 1)) || (supportsCustomMeasurement && measurementProfileId === null)) return null;
-  return { categoryId, title, slug, description, price, stock, images, colors, standardSizes, supportsCustomMeasurement, measurementProfileId: supportsCustomMeasurement ? measurementProfileId : null, ...(flashSale !== undefined ? { flashSale } : {}) };
+  if (!Number.isInteger(categoryId) || categoryId < 1 || title.length < 2 || title.length > 200 || !slug || slug.length > 200 || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0 || images.length > 10 || colors.length > 20 || standardSizes.length > 30 || (measurementProfileId !== null && (!Number.isInteger(measurementProfileId) || measurementProfileId < 1)) || (supportsCustomMeasurement && measurementProfileId === null) || !isGarmentType(garmentType) || (fabricInformation !== null && fabricInformation.length > 2000) || (deliveryInformation !== null && deliveryInformation.length > 2000)) return null;
+  return { categoryId, title, slug, description, fabricInformation, deliveryInformation, garmentType, price, stock, images, colors, standardSizes, supportsCustomMeasurement, measurementProfileId: supportsCustomMeasurement ? measurementProfileId : null, ...(flashSale !== undefined ? { flashSale } : {}) };
 }
 
 export async function getMeasurementProfilesForAdmin(_req: Request, res: Response): Promise<void> {

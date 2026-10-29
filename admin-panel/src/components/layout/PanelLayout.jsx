@@ -10,6 +10,7 @@ import {
   FiShield,
   FiShoppingBag,
   FiUsers,
+  FiTruck,
 } from "react-icons/fi";
 import { getApiAssetUrl } from "../../api/adminApi";
 
@@ -17,6 +18,7 @@ const baseNavItems = [
   { id: "dashboard", label: "Dashboard", icon: FiGrid },
   { id: "orders", label: "Orders & Payments", icon: FiShoppingBag },
   { id: "products", label: "Products", icon: FiBox },
+  { id: "delivery-areas", label: "Delivery Areas", icon: FiTruck },
 ];
 
 const adminNavItems = [

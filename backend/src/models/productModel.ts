@@ -7,6 +7,9 @@ export type ProductEditorInput = {
   title: string;
   slug: string;
   description: string | null;
+  fabricInformation: string | null;
+  deliveryInformation: string | null;
+  garmentType: "top" | "bottom" | "one_piece" | "set" | "other";
   price: number;
   stock: number;
   images: string[];
@@ -26,9 +29,16 @@ export async function createProduct(input: ProductEditorInput): Promise<number> 
   try {
     await connection.beginTransaction();
     const [result] = await connection.execute<ResultSetHeader>(
-      `INSERT INTO products (category_id, title, slug, description, price, stock, supports_custom_measurement, measurement_profile_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [input.categoryId, input.title, input.slug, input.description, input.price, input.stock, input.supportsCustomMeasurement, input.measurementProfileId],
+      `INSERT INTO products
+        (category_id, title, slug, description, fabric_information, delivery_information,
+         garment_type, price, stock, supports_custom_measurement, measurement_profile_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.categoryId, input.title, input.slug, input.description,
+        input.fabricInformation, input.deliveryInformation, input.garmentType,
+        input.price, input.stock, input.supportsCustomMeasurement,
+        input.measurementProfileId,
+      ],
     );
     await replaceProductImagesAndColors(connection, result.insertId, input);
     if (input.flashSale) {
@@ -76,9 +86,16 @@ export async function updateProduct(
     }
     await connection.execute(
       `UPDATE products
-       SET category_id = ?, title = ?, slug = ?, description = ?, price = ?, stock = ?, supports_custom_measurement = ?, measurement_profile_id = ?
+       SET category_id = ?, title = ?, slug = ?, description = ?,
+           fabric_information = ?, delivery_information = ?, garment_type = ?,
+           price = ?, stock = ?, supports_custom_measurement = ?, measurement_profile_id = ?
        WHERE id = ?`,
-      [input.categoryId, input.title, input.slug, input.description, input.price, input.stock, input.supportsCustomMeasurement, input.measurementProfileId, productId],
+      [
+        input.categoryId, input.title, input.slug, input.description,
+        input.fabricInformation, input.deliveryInformation, input.garmentType,
+        input.price, input.stock, input.supportsCustomMeasurement,
+        input.measurementProfileId, productId,
+      ],
     );
     await replaceProductImagesAndColors(connection, productId, input);
     if (input.flashSale !== undefined) {
@@ -174,7 +191,9 @@ export async function deleteProduct(productId: number): Promise<boolean> {
 export const getAllProducts = async () => {
 
   const [productRows] = await db.query(`
-    SELECT p.id, p.category_id, p.title, p.slug, p.description, p.price, p.stock,
+    SELECT p.id, p.category_id, p.title, p.slug, p.description,
+      p.fabric_information AS fabricInformation, p.delivery_information AS deliveryInformation,
+      p.garment_type AS garmentType, p.price, p.stock,
       p.is_mother_child_matching AS isMotherChildMatching, p.supports_custom_measurement AS supportsCustomMeasurement,
       p.measurement_profile_id AS measurementProfileId, p.created_at, p.updated_at,
       fs.sale_price AS flashSalePrice,
@@ -317,7 +336,7 @@ export const getProductById = async (id: number) => {
     SELECT p.id, p.category_id, p.title, p.slug, p.description, p.video_url, p.fabric_information, p.care_instructions,
            p.delivery_information, p.price, p.stock, p.supports_custom_measurement, p.supports_kids_matching,
            p.measurement_profile_id,
-           p.created_at, p.updated_at,
+           p.created_at, p.updated_at, p.garment_type,
       c.name AS category,
       c.main_category AS mainCategory
     FROM products p
@@ -352,7 +371,7 @@ export const getProductBySlug = async (slug: string) => {
     SELECT
       p.id, p.category_id, p.title, p.slug, p.description, p.video_url, p.fabric_information, p.care_instructions,
       p.delivery_information, p.price, p.stock, p.supports_custom_measurement, p.supports_kids_matching, p.measurement_profile_id, 
-      p.created_at, p.updated_at,
+      p.created_at, p.updated_at, p.garment_type,
       c.name AS category, c.main_category AS mainCategory
     FROM products p
     JOIN categories c

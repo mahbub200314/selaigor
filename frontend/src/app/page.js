@@ -51,6 +51,23 @@ async function HomeContent() {
   );
 }
 
+
+export const metadata = {
+  title: "Women's & Kids' Clothing",
+  description:
+    "Shop stylish women's and kids' clothing at Selaigor. Discover beautiful outfits for every occasion.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "Women's & Kids' Clothing",
+    description:
+      "Shop stylish women's and kids' clothing at Selaigor.",
+    url: "/",
+    type: "website",
+  },
+};
+
 export default function Home() {
   return (
     <Suspense fallback={<HomeSkeleton />}>

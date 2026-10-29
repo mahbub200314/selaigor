@@ -93,7 +93,8 @@ export default function AdminProfile() {
 
               <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
                 <p><b>Contact:</b> {order.phone}</p>
-                <p><b>Payment to:</b> bKash {order.paymentNumber}</p>
+                <p><b>Payment sent to:</b> bKash {order.paymentNumber}</p>
+                <p><b>Sender number:</b> {order.senderNumber || "Not recorded"}</p>
                 <p><b>Transaction ID:</b> <span className="font-mono font-bold">{order.transactionId}</span></p>
                 <p><b>Amount to verify:</b> {taka(order.totalAmount)}</p>
                 <p className="sm:col-span-2"><b>Delivery address:</b> {order.deliveryAddress}</p>

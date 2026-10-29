@@ -35,6 +35,18 @@ export async function placeOrder(req: Request, res: Response): Promise<void> {
     typeof body.phone === "string" ? body.phone.replace(/[\s-]/g, "") : "";
   const address =
     typeof body.address === "string" ? body.address.trim() : "";
+  const delivery = body.delivery ?? {};
+  const division =
+    typeof delivery.division === "string" ? delivery.division.trim() : "";
+  const district =
+    typeof delivery.district === "string" ? delivery.district.trim() : "";
+  const locality =
+    typeof delivery.locality === "string" ? delivery.locality.trim() : "";
+  const expectedDeliveryCharge = Number(delivery.expectedDeliveryCharge);
+  const senderNumber =
+    typeof body.senderNumber === "string"
+      ? body.senderNumber.replace(/[\s-]/g, "")
+      : "";
   const transactionId =
     typeof body.transactionId === "string"
       ? body.transactionId.trim().toUpperCase()
@@ -47,17 +59,34 @@ export async function placeOrder(req: Request, res: Response): Promise<void> {
     });
     return;
   }
-  if (address.length < 10 || address.length > 2000) {
+  if (
+    division.length < 2 || division.length > 100 ||
+    district.length < 2 || district.length > 100 ||
+    locality.length < 5 || locality.length > 1000 ||
+    !Number.isFinite(expectedDeliveryCharge) || expectedDeliveryCharge < 0
+  ) {
     res.status(400).json({
       success: false,
-      message: "Delivery address must be between 10 and 2000 characters.",
+      message: "Select a valid division and district, and provide your road, village, or market address.",
     });
+    return;
+  }
+  const fullAddress = `${division}, ${district}\n${locality}`;
+  if (address && address !== fullAddress) {
+    res.status(400).json({ success: false, message: "Delivery address does not match the selected area." });
     return;
   }
   if (!transactionPattern.test(transactionId)) {
     res.status(400).json({
       success: false,
       message: "Enter the bKash Transaction ID (6–30 letters or numbers).",
+    });
+    return;
+  }
+  if (!phonePattern.test(senderNumber)) {
+    res.status(400).json({
+      success: false,
+      message: "Please provide the Bangladeshi bKash number you sent the payment from.",
     });
     return;
   }
@@ -140,7 +169,12 @@ export async function placeOrder(req: Request, res: Response): Promise<void> {
     const order = await createOrder({
       userId: req.authUser.id,
       phone,
-      address,
+      address: fullAddress,
+      division,
+      district,
+      locality,
+      expectedDeliveryCharge,
+      senderNumber,
       transactionId,
       items,
     });

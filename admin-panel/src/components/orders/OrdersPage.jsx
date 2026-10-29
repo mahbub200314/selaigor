@@ -12,6 +12,24 @@ import {
 import Modal from "../common/Modal";
 import StatusBadge from "../common/StatusBadge";
 import { dateTime, taka } from "../../lib/format";
+import { getApiAssetUrl } from "../../api/adminApi";
+
+const measurementLabels = {
+  age: "Age (বয়স)",
+  armhole: "Armhole (হাতার গোল মাপ)",
+  bust: "Bust (বুকের মাপ)",
+  chest: "Chest (বুকের মাপ)",
+  dress_length: "Dress length (পোশাকের দৈর্ঘ্য)",
+  height: "Height (উচ্চতা)",
+  hip: "Hip (নিতম্বের মাপ)",
+  kameez_length: "Kameez length (কামিজের দৈর্ঘ্য)",
+  pant_length: "Pant length (প্যান্টের দৈর্ঘ্য)",
+  shoulder: "Shoulder (কাঁধের মাপ)",
+  sleeve_length: "Sleeve length (হাতার দৈর্ঘ্য)",
+  waist: "Waist (কোমরের মাপ)",
+  weight: "Weight (ওজন)",
+  wrist: "Wrist (কবজির মাপ)",
+};
 
 /**
  * OrderModal Component
@@ -65,8 +83,16 @@ function OrderModal({ order, onClose, onReview }) {
           <div className="flex items-center gap-2.5">
             <FiCreditCard className="size-4 shrink-0 text-indigo-500" />
             <div>
-              <p className="text-xs text-slate-500">bKash Sender Number</p>
+              <p className="text-xs text-slate-500">Payment sent to</p>
               <p className="font-bold text-slate-900">{order.paymentNumber}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <FiCreditCard className="size-4 shrink-0 text-emerald-600" />
+            <div>
+              <p className="text-xs text-slate-500">bKash sender number</p>
+              <p className="font-bold text-slate-900">{order.senderNumber || "Not recorded"}</p>
             </div>
           </div>
 
@@ -87,6 +113,7 @@ function OrderModal({ order, onClose, onReview }) {
             <div>
               <p className="text-xs text-slate-500">Delivery Address</p>
               <p className="font-medium text-slate-800">{order.deliveryAddress}</p>
+              <p className="mt-1 text-xs text-slate-500">Delivery charge: {taka(order.deliveryCharge)}</p>
             </div>
           </div>
         </div>
@@ -105,29 +132,65 @@ function OrderModal({ order, onClose, onReview }) {
           <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 overflow-hidden">
             {order.items?.map((item) => (
               <div
-                className="flex items-center justify-between bg-white p-3.5 text-sm"
+                className="flex gap-3 bg-white p-3.5 text-sm"
                 key={item.id}
               >
-                <div>
+                <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                  {item.image && (
+                    <img
+                      alt={item.title}
+                      className="size-full object-cover"
+                      loading="lazy"
+                      src={getApiAssetUrl(item.image)}
+                    />
+                  )}
+                  {!item.image && (
+                    <span className="grid size-full place-items-center text-[10px] text-slate-400">No image</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
                   <p className="font-bold text-slate-900">{item.title}</p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Quantity: <span className="font-semibold">{item.quantity}</span>
-                    {item.color?.name && (
-                      <span> · Color: {item.color.name}</span>
-                    )}
+                    Product ID: <span className="font-mono font-semibold">{item.productId}</span>
+                    {" · "}Quantity: <span className="font-semibold">{item.quantity}</span>
+                    {item.color?.name && <span> · Color: {item.color.name}</span>}
                     {item.measurementSelection?.selectionType === "custom" ? (
                       <span className="ml-1 rounded-md bg-purple-50 px-1.5 py-0.5 font-semibold text-purple-700">
-                        Custom Measurement
+                        Custom measurements
                       </span>
                     ) : (
-                      <span>
-                        {" "}
-                        · Size: {item.measurementSelection?.standardSize || "Standard"}
-                      </span>
+                      <span> · Size: {item.measurementSelection?.standardSize || "Standard"}</span>
                     )}
                   </p>
+                  {item.measurementSelection?.selectionType === "custom" && (
+                    <div className="mt-2 rounded-lg border border-purple-100 bg-purple-50/60 p-2.5">
+                      <p className="text-xs font-bold text-purple-900">Customer measurements ({item.measurementSelection.unit || "in"})</p>
+                      {Object.entries(item.measurementSelection.measurements || {}).length ? (
+                        <dl className="mt-1.5 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+                          {Object.entries(item.measurementSelection.measurements || {}).map(([field, value]) => (
+                            <div className="flex justify-between gap-2" key={field}>
+                              <dt className="text-slate-600">{measurementLabels[field] || field.replaceAll("_", " ")}</dt>
+                              <dd className="font-semibold text-slate-900">{String(value)}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : (
+                        <p className="mt-1 text-xs text-rose-700">No measurement values were saved.</p>
+                      )}
+                    </div>
+                  )}
+                  {item.measurementSelection?.referencePhotoUrl && (
+                    <a
+                      className="mt-2 inline-block text-xs font-semibold text-indigo-700 underline"
+                      href={getApiAssetUrl(item.measurementSelection.referencePhotoUrl)}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      View measurement reference photo
+                    </a>
+                  )}
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className="font-mono font-bold text-slate-900">
                     {taka(item.unitPrice * item.quantity)}
                   </p>
@@ -262,7 +325,7 @@ export function OrderTable({ orders, onSelect }) {
                   {item.transactionId}
                 </span>
                 <p className="mt-0.5 text-[11px] text-slate-400">
-                  from {item.paymentNumber}
+                  sent from {item.senderNumber || "not recorded"}
                 </p>
               </td>
 

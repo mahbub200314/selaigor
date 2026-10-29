@@ -515,6 +515,9 @@ function ProductForm({
     title: product?.title || "",
     slug: product?.slug || "",
     description: product?.description || "",
+    fabricInformation: product?.fabricInformation || "",
+    deliveryInformation: product?.deliveryInformation || "",
+    garmentType: product?.garmentType || "other",
     price: product?.price || "",
     stock: product?.stock || "",
     flashSaleEnabled: Boolean(product?.flashSale),
@@ -925,6 +928,26 @@ function ProductForm({
           </label>
         </div>
 
+        <div className="sm:col-span-2">
+          <label className="label">
+            Garment type <span className="text-rose-500">*</span>
+            <select
+              value={form.garmentType}
+              onChange={setField("garmentType")}
+              required
+            >
+              <option value="top">Top / Shirt / Kurti</option>
+              <option value="bottom">Bottom / Pant / Skirt</option>
+              <option value="one_piece">One-piece / Dress / Saree</option>
+              <option value="set">Set / Matching outfit</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <p className="mt-1 text-xs text-slate-500">
+            Custom measurement fields will be selected to match this garment.
+          </p>
+        </div>
+
         {/* Price */}
         <div className="sm:col-span-1">
           <label className="label">
@@ -1018,6 +1041,32 @@ function ProductForm({
               value={form.description}
               onChange={setField("description")}
               placeholder="Provide a detailed description of fabric, design, and care instructions..."
+            />
+          </label>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="label">
+            Fabric information
+            <textarea
+              rows="2"
+              maxLength={2000}
+              value={form.fabricInformation}
+              onChange={setField("fabricInformation")}
+              placeholder="e.g. 100% cotton, handwoven fabric"
+            />
+          </label>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="label">
+            Delivery information
+            <textarea
+              rows="2"
+              maxLength={2000}
+              value={form.deliveryInformation}
+              onChange={setField("deliveryInformation")}
+              placeholder="Product-specific delivery details (delivery fee is configured separately)"
             />
           </label>
         </div>

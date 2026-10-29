@@ -16,6 +16,7 @@ import ProductsPage from "../components/products/ProductsPage";
 import UsersPage from "../components/users/UsersPage";
 import NewsletterSubscribersPage from "../components/users/NewsletterSubscribersPage";
 import AdminProfilePage from "../components/profile/AdminProfilePage";
+import DeliveryAreasPage from "../components/delivery/DeliveryAreasPage";
 import { useAdminData } from "../hooks/useAdminData";
 
 /**
@@ -73,10 +74,10 @@ export default function AdminApp() {
   }
 
   // Action handlers
-  const reviewOrder = (orderId, status) =>
+  const reviewOrder = (orderId, status, note) =>
     mutate(
-      `/orders/admin/${orderId}/status`,
-      { method: "PATCH", body: JSON.stringify({ status }) },
+      `/orders/admin/${orderId}`,
+      { method: "PATCH", body: JSON.stringify({ status, note }) },
       `Order status updated to ${status}.`
     );
 
@@ -263,6 +264,8 @@ export default function AdminApp() {
           uploadImages={(files) => uploadProductImages(session.token, files)}
         />
       )}
+
+      {page === "delivery-areas" && <DeliveryAreasPage session={session} />}
 
       {isAdmin && page === "hero" && (
         <HeroPage

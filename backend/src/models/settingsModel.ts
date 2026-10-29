@@ -42,7 +42,7 @@ export async function ensureSettingsTableAndColumns(): Promise<void> {
       INSERT IGNORE INTO site_settings (setting_key, setting_value) VALUES
       ('logo_url', '/selaigor1.png'),
       ('site_name', 'Selaigor'),
-      ('manager_permissions', '["dashboard","orders","products","categories","size_guide"]')
+      ('manager_permissions', '["dashboard","orders","products","categories","size_guide","delivery_areas"]')
     `);
 
     const [columns] = await db.query<RowDataPacket[]>(
@@ -70,7 +70,7 @@ export async function getAllSiteSettings(): Promise<Record<string, string>> {
   const settings: Record<string, string> = {
     logo_url: "/selaigor1.png",
     site_name: "Selaigor",
-    manager_permissions: JSON.stringify(["dashboard", "orders", "products", "categories", "size_guide"]),
+    manager_permissions: JSON.stringify(["dashboard", "orders", "products", "categories", "size_guide", "delivery_areas"]),
   };
   for (const row of rows) {
     settings[row.setting_key] = row.setting_value;
@@ -202,4 +202,3 @@ export async function updateOrCreateManager(
 
   return updated[0];
 }
-

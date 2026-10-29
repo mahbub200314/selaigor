@@ -46,6 +46,13 @@ const AVAILABLE_PERMISSIONS = [
     managerAllowed: true,
   },
   {
+    id: "delivery_areas",
+    name: "Delivery Areas & Charges",
+    description: "Set district delivery charges and mark areas where delivery is unavailable.",
+    category: "Store Operations",
+    managerAllowed: true,
+  },
+  {
     id: "users",
     name: "User Account Management",
     description: "Promote customers to manager, demote managers, or delete eligible user accounts.",
@@ -118,6 +125,7 @@ export async function getAdminProfileData(
       "products",
       "categories",
       "size_guide",
+      "delivery_areas",
     ];
 
     try {

@@ -15,8 +15,12 @@ export default function CheckoutPage() {
   const [items, setItems] = useState([]);
   const [hasBuyNowDraft, setHasBuyNowDraft] = useState(false);
   const [paymentInfo, setPaymentInfo] = useState(null);
+  const [deliveryAreas, setDeliveryAreas] = useState([]);
+  const [division, setDivision] = useState("");
+  const [district, setDistrict] = useState("");
+  const [locality, setLocality] = useState("");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [senderNumber, setSenderNumber] = useState("");
   const [transactionId, setTransactionId] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -46,18 +50,35 @@ export default function CheckoutPage() {
       console.error("Unable to read saved account details:", userError);
     }
 
-    api.get("/orders/payment-instructions")
-      .then((response) => setPaymentInfo(response.data.data))
-      .catch((paymentError) => {
-        setError(paymentError.response?.data?.message || "Payment instructions could not be loaded.");
+    Promise.all([
+      api.get("/orders/payment-instructions"),
+      api.get("/delivery-areas"),
+    ])
+      .then(([paymentResponse, areasResponse]) => {
+        setPaymentInfo(paymentResponse.data.data);
+        setDeliveryAreas(areasResponse.data.data || []);
+      })
+      .catch((loadError) => {
+        setError(loadError.response?.data?.message || "Checkout and delivery information could not be loaded.");
       })
       .finally(() => setLoading(false));
   }, [router]);
 
-  const total = useMemo(
+  const subtotal = useMemo(
     () => items.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0),
     [items],
   );
+  const divisions = useMemo(
+    () => [...new Set(deliveryAreas.map((area) => area.division))].sort(),
+    [deliveryAreas],
+  );
+  const districts = useMemo(
+    () => deliveryAreas.filter((area) => area.division === division),
+    [deliveryAreas, division],
+  );
+  const selectedArea = districts.find((area) => area.district === district && area.isAvailable);
+  const deliveryCharge = selectedArea?.deliveryCharge;
+  const total = subtotal + (deliveryCharge ?? 0);
 
   async function submitOrder(event) {
     event.preventDefault();
@@ -75,7 +96,13 @@ export default function CheckoutPage() {
         "/orders",
         {
           phone,
-          address,
+          delivery: {
+            division,
+            district,
+            locality,
+            expectedDeliveryCharge: deliveryCharge,
+          },
+          senderNumber: senderNumber.trim(),
           transactionId: transactionId.trim().toUpperCase(),
           items: items.map((item) => ({
             productId: item.productId,
@@ -146,15 +173,53 @@ export default function CheckoutPage() {
               />
             </label>
             <label className="mt-4 block text-sm font-semibold">
-              Full delivery address *
+              Division *
+              <select
+                autoComplete="address-level1"
+                className="mt-2 w-full border border-plum/20 bg-white px-3 py-3 font-normal outline-none focus:border-burgundy"
+                onChange={(event) => {
+                  setDivision(event.target.value);
+                  setDistrict("");
+                }}
+                required
+                value={division}
+              >
+                <option value="">Select division</option>
+                {divisions.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="mt-4 block text-sm font-semibold">
+              District *
+              <select
+                autoComplete="address-level2"
+                className="mt-2 w-full border border-plum/20 bg-white px-3 py-3 font-normal outline-none focus:border-burgundy disabled:bg-slate-100"
+                disabled={!division}
+                onChange={(event) => setDistrict(event.target.value)}
+                required
+                value={district}
+              >
+                <option value="">Select district</option>
+                {districts.map((area) => (
+                  <option disabled={!area.isAvailable} key={area.id} value={area.district}>
+                    {area.district}{area.isAvailable ? "" : " — delivery unavailable"}
+                  </option>
+                ))}
+              </select>
+              {district && !selectedArea && (
+                <span className="mt-1 block text-xs font-normal text-burgundy">Delivery is not available in this district.</span>
+              )}
+            </label>
+            <label className="mt-4 block text-sm font-semibold">
+              Road / village / bazar and detailed address *
               <textarea
                 autoComplete="street-address"
                 className="mt-2 min-h-28 w-full border border-plum/20 px-3 py-3 font-normal outline-none focus:border-burgundy"
-                maxLength={2000}
-                onChange={(event) => setAddress(event.target.value)}
-                placeholder="House/road, area, upazila/thana, district and any delivery instructions"
+                maxLength={1000}
+                minLength={5}
+                onChange={(event) => setLocality(event.target.value)}
+                placeholder="House, road, village, bazar or area"
                 required
-                value={address}
+                value={locality}
               />
             </label>
           </section>
@@ -164,7 +229,7 @@ export default function CheckoutPage() {
             {paymentInfo ? (
               <div className="mt-4 space-y-2 bg-beige/70 p-4 text-sm">
                 <p>1. Open bKash and choose <b>{paymentInfo.paymentType}</b>.</p>
-                <p>2. Send <b>{taka(total)}</b> to this {paymentInfo.accountType} number:</p>
+                <p>2. Send <b>{taka(total)}</b> (products {taka(subtotal)} + delivery {taka(deliveryCharge ?? 0)}) to this {paymentInfo.accountType} number:</p>
                 <p className="text-xl font-bold tracking-wide text-burgundy">{paymentInfo.number}</p>
                 <p>3. Enter your bKash Transaction ID below. Admin will verify the payment before accepting the order.</p>
               </div>
@@ -172,6 +237,20 @@ export default function CheckoutPage() {
               <p className="mt-4 text-sm text-burgundy">Payment instructions are unavailable right now. Please try again later.</p>
             )}
             <label className="mt-5 block text-sm font-semibold">
+              bKash number you sent the payment from *
+              <input
+                autoComplete="tel"
+                className="mt-2 w-full border border-plum/20 px-3 py-3 font-normal outline-none focus:border-burgundy"
+                inputMode="tel"
+                maxLength={20}
+                onChange={(event) => setSenderNumber(event.target.value)}
+                pattern="(?:\+?88)?01[3-9][0-9]{8}"
+                placeholder="01XXXXXXXXX"
+                required
+                value={senderNumber}
+              />
+            </label>
+            <label className="mt-4 block text-sm font-semibold">
               bKash Transaction ID *
               <input
                 autoComplete="off"
@@ -191,7 +270,7 @@ export default function CheckoutPage() {
           {error && <p className="border border-rose-200 bg-rose-50 p-3 text-sm text-burgundy" role="alert">{error}</p>}
           <button
             className="w-full bg-burgundy px-5 py-4 font-bold text-cream disabled:cursor-wait disabled:opacity-60"
-            disabled={submitting || !paymentInfo}
+            disabled={submitting || !paymentInfo || !selectedArea || locality.trim().length < 5}
             type="submit"
           >
             {submitting ? "Submitting order…" : `Pay ${taka(total)} & place order`}
@@ -216,8 +295,12 @@ export default function CheckoutPage() {
               </div>
             ))}
           </div>
-          <p className="mt-4 flex justify-between border-t border-plum/10 pt-4 font-bold"><span>Total</span><span>{taka(total)}</span></p>
-          <p className="mt-2 text-xs text-plum/55">Final product pricing and stock are checked by the server when you submit.</p>
+          <div className="mt-4 space-y-2 border-t border-plum/10 pt-4 text-sm">
+            <p className="flex justify-between"><span>Subtotal</span><span>{taka(subtotal)}</span></p>
+            <p className="flex justify-between"><span>Delivery charge</span><span>{selectedArea ? taka(deliveryCharge) : "Select district"}</span></p>
+            <p className="flex justify-between border-t border-plum/10 pt-3 text-base font-bold"><span>Total</span><span>{taka(total)}</span></p>
+          </div>
+          <p className="mt-2 text-xs text-plum/55">Delivery charge depends on your selected district. Product pricing, delivery charge, and stock are verified by the server when you submit.</p>
         </aside>
       </div>
     </main>

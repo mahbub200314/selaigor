@@ -6,6 +6,7 @@ import categoryRoutes from "./routes/categoriesRoutes";
 import heroRoutes from "./routes/heroRoutes";
 import authRoutes from "./routes/authRoutes";
 import orderRoutes from "./routes/orderRoutes";
+import deliveryAreaRoutes from "./routes/deliveryAreaRoutes";
 import howItWorksRoutes from "./routes/howItWorksRoutes";
 import sizeGuideRoutes from "./routes/sizeGuideRoutes";
 import adminUserRoutes from "./routes/adminUserRoutes";
@@ -27,6 +28,7 @@ app.get("/", (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/delivery-areas", deliveryAreaRoutes);
 app.use("/api/hero", heroRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);

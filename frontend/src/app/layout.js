@@ -1,4 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
+
+
 import Navbar from "@/components/navbar";
 import "./globals.css";
 import Footer from "@/components/shared/footer";
@@ -13,10 +15,29 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+
 export const metadata = {
-  title: "Selaigor",
-  description: "Selaigor is clothing e-commerce website",
+  metadataBase: new URL("https://selaigor.vercel.app"),
+
+  title: {
+    default: "Selaigor | Women's & Kids' Clothing",
+    template: "%s | Selaigor",
+  },
+
+  description:
+    "Discover stylish clothing for women and kids at Selaigor. Explore beautiful outfits for every occasion.",
+
+  applicationName: "Selaigor",
+
+  openGraph: {
+    title: "Selaigor | Women's & Kids' Clothing",
+    description:
+      "Discover stylish clothing for women and kids at Selaigor.",
+    siteName: "Selaigor",
+    type: "website",
+  },
 };
+
 
 export default function RootLayout({ children }) {
   return (
