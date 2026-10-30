@@ -283,7 +283,7 @@ export default function CheckoutPage() {
             {items.map((item) => (
               <div className="flex gap-3 py-3" key={item.key}>
                 <div className="relative size-16 shrink-0 bg-beige">
-                  {item.image && <Image alt={item.productTitle} className="object-cover" fill sizes="64px" src={getAssetUrl(item.image)} unoptimized />}
+                  {item.image && <Image alt={item.productTitle} className="object-cover" fill sizes="64px" src={getAssetUrl(item.image)} />}
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="line-clamp-2 font-semibold">{item.productTitle}</p>

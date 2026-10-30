@@ -94,7 +94,7 @@ export default function OrdersPage() {
               {order.items.map((item) => (
                 <div className="flex gap-3 py-3" key={item.id}>
                   <div className="relative size-16 shrink-0 bg-beige">
-                    {item.image && <Image alt={item.title} className="object-cover" fill sizes="64px" src={getAssetUrl(item.image)} unoptimized />}
+                    {item.image && <Image alt={item.title} className="object-cover" fill sizes="64px" src={getAssetUrl(item.image)} />}
                   </div>
                   <div className="flex-1 text-sm">
                     <Link className="font-semibold hover:text-burgundy" href={`/products/${item.slug}`}>{item.title}</Link>

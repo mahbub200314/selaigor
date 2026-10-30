@@ -10,6 +10,7 @@ import {
   FiX,
   FiImage,
   FiFolderPlus,
+  FiLoader,
 } from "react-icons/fi";
 import Modal from "../common/Modal";
 import {
@@ -541,6 +542,7 @@ function ProductForm({
   const [images, setImages] = useState(product?.images || []);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const fileInput = useRef(null);
 
   // Filter sub-categories by currently selected main category
@@ -706,6 +708,7 @@ function ProductForm({
       return;
     }
 
+    setSaving(true);
     try {
       await onSave(
         {
@@ -738,6 +741,8 @@ function ProductForm({
       );
     } catch (saveError) {
       setError(saveError?.message || "Failed to save product.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -1216,15 +1221,29 @@ function ProductForm({
 
         {/* Modal Buttons */}
         <div className="flex justify-end gap-3 sm:col-span-2 border-t border-slate-100 pt-4">
-          <button type="button" className="btn-secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
             Cancel
           </button>
           <button
             type="submit"
             className="btn-primary"
-            disabled={uploading}
+            disabled={uploading || saving}
           >
-            {product ? "Update Product" : "Save Product"}
+            {saving ? (
+              <>
+                <FiLoader aria-hidden="true" className="mr-2 inline size-4 animate-spin" />
+                {product ? "Updating..." : "Saving..."}
+              </>
+            ) : product ? (
+              "Update Product"
+            ) : (
+              "Save Product"
+            )}
           </button>
         </div>
       </form>

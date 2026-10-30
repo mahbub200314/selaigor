@@ -487,7 +487,6 @@ export default function Navbar() {
                             fill
                             sizes="48px"
                             src={getAssetUrl(product.images?.[0] || product.image)}
-                            unoptimized
                           />
                         )}
                       </span>

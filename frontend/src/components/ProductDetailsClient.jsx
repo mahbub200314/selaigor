@@ -543,7 +543,6 @@ export default function ProductDetailsClient({ product }) {
                     transform: mobileZoom.active ? "scale(2.4)" : "scale(1)",
                     transformOrigin: `${mobileZoom.x}% ${mobileZoom.y}%`,
                   }}
-                  unoptimized
                 />
               ) : (
                 <div className="grid h-full place-items-center text-sm text-plum/50">No product image available</div>
@@ -594,7 +593,7 @@ export default function ProductDetailsClient({ product }) {
               <div className="mt-3 grid grid-cols-5 gap-2 sm:mt-4 sm:gap-3">
                 {images.map((image, index) => (
                   <button aria-label={`View image ${index + 1}`} aria-pressed={active === index} className={`relative aspect-square overflow-hidden bg-beige/60 transition ${active === index ? "ring-2 ring-burgundy ring-offset-2 ring-offset-cream" : "opacity-70 hover:opacity-100"}`} key={`${image}-${index}`} onClick={() => setActive(index)} type="button">
-                    <Image alt="" className="object-contain p-1" fill sizes="120px" src={image} unoptimized />
+                    <Image alt="" className="object-contain p-1" fill sizes="120px" src={image} />
                   </button>
                 ))}
               </div>

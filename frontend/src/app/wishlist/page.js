@@ -54,7 +54,7 @@ export default function WishlistPage() {
           {items.map((item) => (
             <article className="border border-plum/10 bg-white p-3" key={item.key}>
               <Link className="relative block aspect-[3/4] bg-beige" href={`/products/${item.slug}`}>
-                {item.image && <Image alt={item.title} className="object-cover" fill sizes="(max-width: 640px) 50vw, 25vw" src={getAssetUrl(item.image)} unoptimized />}
+                {item.image && <Image alt={item.title} className="object-cover" fill sizes="(max-width: 640px) 50vw, 25vw" src={getAssetUrl(item.image)} />}
               </Link>
               <Link className="mt-3 block line-clamp-2 font-semibold" href={`/products/${item.slug}`}>{item.title}</Link>
               <p className="mt-1 text-sm font-bold text-burgundy">৳{Number(item.discount_price || item.price).toLocaleString("en-BD")}</p>

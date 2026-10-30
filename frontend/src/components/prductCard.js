@@ -30,9 +30,12 @@ export default function ProductCard({
   className = "",
 }) {
   const [localFavorite, setLocalFavorite] = useState(false);
+  const [isRecent, setIsRecent] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
+    setIsRecent(isWithinDays(product.createdAt || product.created_at, 5));
+
     const syncFavorite = () => {
       setLocalFavorite(
         getWishlistItems().some(
@@ -75,7 +78,7 @@ export default function ProductCard({
   const title = product.name || product.title || "Untitled product";
   const image = product.image || product.images?.[0];
   const price = Number(product.price);
-  const isNew = product.isNew ?? product.is_new ?? isWithinDays(product.createdAt || product.created_at, 5);
+  const isNew = product.isNew ?? product.is_new ?? isRecent;
 
   const discountPrice =
     product.discountPrice ?? product.discount_price ?? null;
@@ -87,7 +90,7 @@ export default function ProductCard({
 
   return (
     <article
-      className={`group relative bg-cream transition duration-300 hover:-translate-y-1 ${className}`}
+      className={`group relative bg-cream ${className}`}
       style={{ width, height }}
     >
       <Link
@@ -96,21 +99,22 @@ export default function ProductCard({
         aria-label={`View ${title}`}
       >
         <div
-          className="relative overflow-visible bg-beige/55"
+          className="relative bg-beige/55"
           style={{ height: imageHeight, marginBottom: "100px" }}
         >
-          {image && (
-            <Image
-              src={getAssetUrl(image)}
-              unoptimized
-              alt={title}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-            />
-          )}
+          <div className="absolute inset-0 overflow-hidden">
+            {image && (
+              <Image
+                src={getAssetUrl(image)}
+                alt={title}
+                fill
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+              />
+            )}
 
-          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-plum/20 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-plum/20 to-transparent" />
+          </div>
 
           {isNew && (
             <span className="absolute left-3 top-3 z-10 rounded-full bg-plum px-3 py-1.5 text-[0.65rem] font-bold tracking-[0.16em] text-cream shadow-sm sm:left-4 sm:top-4">
