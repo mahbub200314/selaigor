@@ -57,7 +57,9 @@ export default function CatalogProducts({ products, collection = "all", initialS
   const [category, setCategory] = useState("all");
   const [priceOrder, setPriceOrder] = useState("none");
   const [sort, setSort] = useState(
-    collection === "top-women" || collection === "top-kids"
+    collection === "best-sellers" ||
+      collection === "top-women" ||
+      collection === "top-kids"
       ? "best-selling"
       : "date-new",
   );
@@ -76,7 +78,9 @@ export default function CatalogProducts({ products, collection = "all", initialS
     setCategory("all");
     setPriceOrder("none");
     setSort(
-      collection === "top-women" || collection === "top-kids"
+      collection === "best-sellers" ||
+        collection === "top-women" ||
+        collection === "top-kids"
         ? "best-selling"
         : "date-new",
     );

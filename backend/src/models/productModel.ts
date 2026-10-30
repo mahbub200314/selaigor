@@ -262,7 +262,8 @@ export const getMotherChildMatchingProducts = async () => {
     .map(({ mainCategory: _mainCategory, ...product }) => product);
 };
 
-export const getTopSellingProducts = async (mainCategory: "women" | "kids") => {
+export const getTopSellingProducts = async (mainCategory?: "women" | "kids") => {
+  const categoryFilter = mainCategory ? "AND c.main_category = ?" : "";
   const [productRows] = await db.query(
     `
     SELECT p.id, p.category_id, p.title, p.slug, p.description, p.price, p.stock, p.created_at, p.updated_at,
@@ -275,10 +276,11 @@ export const getTopSellingProducts = async (mainCategory: "women" | "kids") => {
       SELECT product_id, SUM(quantity_sold) AS sales_count FROM product_sales
       GROUP BY product_id
     ) sales ON sales.product_id = p.id
-    WHERE c.main_category = ?
+    WHERE p.stock > 0
+      ${categoryFilter}
     ORDER BY sales.sales_count DESC, p.created_at DESC
     `,
-    [mainCategory],
+    mainCategory ? [mainCategory] : [],
   );
 
   const products = productRows as any[];

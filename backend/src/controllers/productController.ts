@@ -292,11 +292,15 @@ export const getMotherChildMatchingProductsController = async (
 };
 
 export const getTopSellingProductsController = async (
-  req: Request<{ mainCategory: string }>,
+  req: Request<{ mainCategory?: string }>,
   res: Response,
 ) => {
   const { mainCategory } = req.params;
-  if (mainCategory !== "women" && mainCategory !== "kids") {
+  if (
+    mainCategory !== undefined &&
+    mainCategory !== "women" &&
+    mainCategory !== "kids"
+  ) {
     return res.status(400).json({
       success: false,
       message: "Main category must be 'women' or 'kids'.",

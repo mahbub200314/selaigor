@@ -23,6 +23,7 @@ router.get('/mother-child-matching', getMotherChildMatchingProductsController);
 router.get('/category/:slug', getProductsByCategoryController);
 router.get('/flash-sale', getFlashSaleProductsController);
 router.get('/new-arrivals' , getNewArrivalProductsController)
+router.get('/top-selling', getTopSellingProductsController);
 router.get('/top-selling/:mainCategory', getTopSellingProductsController);
 router.get('/measurement-profiles', authenticateToken, requireRole('admin', 'manager'), getMeasurementProfilesForAdmin);
 router.post('/images', authenticateToken, requireRole('admin', 'manager'), parseProductImages, uploadProductImagesForAdmin);

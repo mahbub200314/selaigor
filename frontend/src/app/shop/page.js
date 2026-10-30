@@ -30,6 +30,7 @@ export default async function ShopPage({ searchParams }) {
   const endpointByCollection = {
     "flash-sale": "/products/flash-sale",
     "new-arrivals": "/products/new-arrivals",
+    "best-sellers": "/products/top-selling",
     "top-women": "/products/top-selling/women",
     "top-kids": "/products/top-selling/kids",
     "mother-child-matching": "/products/mother-child-matching",
