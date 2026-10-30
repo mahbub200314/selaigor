@@ -32,13 +32,15 @@ const WomenCollection = () => {
       <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.7fr)] lg:gap-12">
 
         {/* Left content */}
-        <div className="flex min-w-0 flex-col items-start justify-center">
+        <div className="flex min-w-0 flex-col items-center justify-center text-center sm:items-start sm:text-left">
           <div className="mb-7 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-xs text-[#45413f] shadow-sm sm:text-sm">
             <span className="text-lg text-[#d99565]">◆</span>
             {collection.eyebrow}
           </div>
 
-          <h2 className="font-sans text-4xl font-black leading-[1.05] tracking-[-0.045em] text-[#241f1b] sm:text-5xl lg:text-6xl xl:text-7xl">
+          <h2 
+          className="font-sans text-4xl font-black leading-[1.05] tracking-[-0.045em]
+           text-[#241f1b] sm:text-5xl lg:text-6xl xl:text-7xl ">
             {collection.title.map((line) => (
               <span key={line} className="block">
                 {line}
