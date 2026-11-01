@@ -4,6 +4,7 @@ import { DM_Sans, Playfair_Display } from "next/font/google";
 import Navbar from "@/components/navbar";
 import "./globals.css";
 import Footer from "@/components/shared/footer";
+import FloatingButtons from "@/components/shared/WhatsAppButton";
 
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
@@ -50,6 +51,7 @@ export default function RootLayout({ children }) {
         <Navbar />
         {children}
         <Footer/>
+        <FloatingButtons />
       </body>
     </html>
   );
