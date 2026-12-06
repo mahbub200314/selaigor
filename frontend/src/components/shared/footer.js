@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import api from "@/lib/axios";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 
 const footerData = {
   brand: {
@@ -78,6 +79,7 @@ const footerData = {
 };
 
 export default function Footer() {
+  const [footerRef, isFooterInView] = useInViewOnce("0px");
   const [email, setEmail] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -87,6 +89,8 @@ export default function Footer() {
   });
 
   useEffect(() => {
+    if (!isFooterInView) return undefined;
+
     let active = true;
     api.get("/footer")
       .then((response) => {
@@ -107,7 +111,7 @@ export default function Footer() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isFooterInView]);
 
   useEffect(() => {
     if (!feedback) return undefined;
@@ -140,7 +144,7 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-[#171714] text-white">
+    <footer ref={footerRef} className="bg-[#171714] text-white">
       {/* Newsletter section */}
       <div className="border-b border-white/15">
         <div className="mx-auto grid max-w-7xl gap-8 px-5 py-12 sm:px-8 md:grid-cols-2 md:items-center md:py-16 lg:px-12">

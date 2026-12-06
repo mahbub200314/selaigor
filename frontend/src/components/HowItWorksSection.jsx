@@ -2,6 +2,10 @@ import Link from "next/link";
 import Heading from "@/components/heading";
 
 export default function HowItWorksSection({ content, compact = false }) {
+  if (!content || !Array.isArray(content.steps)) {
+    return null;
+  }
+
   const steps = content.steps;
 
   return (

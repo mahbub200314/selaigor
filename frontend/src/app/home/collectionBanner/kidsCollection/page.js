@@ -32,6 +32,7 @@ const KidsCollection = () => {
             src={collection.images[0].src}
             alt={collection.images[0].alt}
             className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
+            loading="lazy"
           />
         </div>
 
@@ -78,6 +79,7 @@ const KidsCollection = () => {
             src={collection.images[1].src}
             alt={collection.images[1].alt}
             className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
+            loading="lazy"
           />
         </div>
 
@@ -87,6 +89,7 @@ const KidsCollection = () => {
             src={collection.images[0].src}
             alt={collection.images[0].alt}
             className="h-full w-full object-cover"
+            loading="lazy"
           />
         </div>
       </div>

@@ -12,8 +12,14 @@ export default function ProductCollectionSection({
   description,
   visibleLimit = 8,
   loadError = false,
+  hideWhenEmpty = false,
+  onRetry,
 }) {
   const visibleProducts = products.slice(0, visibleLimit);
+
+  if (hideWhenEmpty && !loadError && visibleProducts.length === 0) {
+    return null;
+  }
 
   return (
     <section className="bg-cream px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
@@ -25,7 +31,10 @@ export default function ProductCollectionSection({
       />
 
       {loadError ? (
-        <HomeSectionError message="Products could not be loaded right now." />
+        <HomeSectionError
+          message="Products could not be loaded right now."
+          onRetry={onRetry}
+        />
       ) : visibleProducts.length === 0 ? (
         <p className="py-10 text-center text-sm text-plum/70">
           No products are available right now.

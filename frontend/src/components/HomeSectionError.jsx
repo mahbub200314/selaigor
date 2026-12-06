@@ -3,19 +3,32 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function HomeSectionError({ message }) {
+export default function HomeSectionError({ message, onRetry }) {
   const router = useRouter();
   const [retrying, setRetrying] = useState(false);
+
+  const handleRetry = () => {
+    setRetrying(true);
+    if (onRetry) {
+      onRetry();
+    } else {
+      router.refresh();
+    }
+  };
 
   useEffect(() => {
     // Automatically retry once after 4 seconds to recover seamlessly from backend cold start
     const timer = setTimeout(() => {
       setRetrying(true);
-      router.refresh();
+      if (onRetry) {
+        onRetry();
+      } else {
+        router.refresh();
+      }
     }, 4000);
 
     return () => clearTimeout(timer);
-  }, [router]);
+  }, [onRetry, router]);
 
   return (
     <div
@@ -25,10 +38,7 @@ export default function HomeSectionError({ message }) {
       <p>{message}</p>
       <button
         className="font-semibold text-burgundy underline underline-offset-4 disabled:opacity-60"
-        onClick={() => {
-          setRetrying(true);
-          router.refresh();
-        }}
+        onClick={handleRetry}
         disabled={retrying}
         type="button"
       >

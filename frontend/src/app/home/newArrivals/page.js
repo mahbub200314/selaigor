@@ -32,6 +32,10 @@ async function NewArrivalsContent({ initialProducts } = {}) {
       isNew: true,
   }));
 
+  if (!loadError && newArrivals.length === 0) {
+    return null;
+  }
+
   return (
     <section className="bg-cream px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
       <Heading
@@ -43,10 +47,6 @@ async function NewArrivalsContent({ initialProducts } = {}) {
 
       {loadError ? (
         <HomeSectionError message="New arrivals could not be loaded right now." />
-      ) : newArrivals.length === 0 ? (
-        <p className="py-10 text-center text-sm text-plum/70">
-          No new arrivals are available right now.
-        </p>
       ) : (
         <div className="mx-auto max-w-[92rem]">
           <NewArrivalsProducts products={newArrivals} />
@@ -58,13 +58,7 @@ async function NewArrivalsContent({ initialProducts } = {}) {
 
 export default function NewArrivals({ initialProducts } = {}) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-gray-600">Loading products...</p>
-        </div>
-      }
-    >
+    <Suspense fallback={null}>
       <NewArrivalsContent initialProducts={initialProducts} />
     </Suspense>
   );

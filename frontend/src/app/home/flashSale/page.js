@@ -3,17 +3,13 @@ import api from "@/lib/axios";
 import ProductCollectionSection from "@/components/ProductCollectionSection";
 
 async function FlashSaleContent() {
-  let products;
+  let products = [];
 
   try {
     const response = await api.get("/products/flash-sale");
     const items = response.data?.data;
 
-    if (!Array.isArray(items)) {
-      throw new Error("Unexpected flash sale products response");
-    }
-
-    if (items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
       return null;
     }
 
@@ -27,7 +23,11 @@ async function FlashSaleContent() {
     }));
   } catch (error) {
     console.error("Unable to fetch flash sale products:", error);
-    throw error;
+    return null;
+  }
+
+  if (products.length === 0) {
+    return null;
   }
 
   return (
@@ -35,6 +35,7 @@ async function FlashSaleContent() {
       collection="flash-sale"
       description="Shop special prices on selected pieces while the offer lasts."
       eyebrow="LIMITED-TIME OFFERS"
+      hideWhenEmpty
       highlight="Sale"
       products={products}
       title="Flash"
@@ -44,13 +45,7 @@ async function FlashSaleContent() {
 
 export default function FlashSale() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-gray-600">Loading products...</p>
-        </div>
-      }
-    >
+    <Suspense fallback={null}>
       <FlashSaleContent />
     </Suspense>
   );
